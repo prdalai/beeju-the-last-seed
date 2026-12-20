@@ -6,7 +6,13 @@ import 'package:flutter/widgets.dart';
 
 /// Organic circular timer: four phase petals around a seed-like centre.
 class TimerRingPainter extends CustomPainter {
-  TimerRingPainter({required this.phase, required this.phaseProgress, required this.boss, required this.urgent, required this.t});
+  TimerRingPainter({
+    required this.phase,
+    required this.phaseProgress,
+    required this.boss,
+    required this.urgent,
+    required this.t,
+  });
 
   final int phase;
   final double phaseProgress;
@@ -35,7 +41,13 @@ class TimerRingPainter extends CustomPainter {
         ..strokeWidth = 9
         ..strokeCap = StrokeCap.round
         ..color = const Color(0x33FFF5DA);
-      canvas.drawArc(Rect.fromCircle(center: c, radius: r - 4), start, sweep, false, track);
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: r - 4),
+        start,
+        sweep,
+        false,
+        track,
+      );
       double fill;
       if (i + 1 < phase) {
         fill = 1;
@@ -45,11 +57,23 @@ class TimerRingPainter extends CustomPainter {
         fill = 0;
       }
       if (fill > 0) {
-        final col = i == 3 ? BeejuPalette.dangerCoral : Color.lerp(BeejuPalette.goldenLife, BeejuPalette.leafGreen, i / 2)!;
+        final col = i == 3
+            ? BeejuPalette.dangerCoral
+            : Color.lerp(
+                BeejuPalette.goldenLife,
+                BeejuPalette.leafGreen,
+                i / 2,
+              )!;
         track
           ..color = col
           ..strokeWidth = 9;
-        canvas.drawArc(Rect.fromCircle(center: c, radius: r - 4), start, sweep * fill, false, track);
+        canvas.drawArc(
+          Rect.fromCircle(center: c, radius: r - 4),
+          start,
+          sweep * fill,
+          false,
+          track,
+        );
       }
     }
     if (urgent) {
@@ -60,14 +84,19 @@ class TimerRingPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3
-          ..color = BeejuPalette.dangerCoral.withValues(alpha: 0.35 + pulse * 0.4),
+          ..color = BeejuPalette.dangerCoral.withValues(
+            alpha: 0.35 + pulse * 0.4,
+          ),
       );
     }
   }
 
   @override
   bool shouldRepaint(TimerRingPainter old) =>
-      old.phase != phase || old.phaseProgress != phaseProgress || old.urgent != urgent || old.t != t;
+      old.phase != phase ||
+      old.phaseProgress != phaseProgress ||
+      old.urgent != urgent ||
+      old.t != t;
 }
 
 /// The restoration meter, drawn as a vine that grows leaves and flowers.
@@ -112,7 +141,8 @@ class VinePainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..color = col,
     );
-    final leaf = Paint()..color = Color.lerp(BeejuPalette.mint, BeejuPalette.leafGreen, k)!;
+    final leaf = Paint()
+      ..color = Color.lerp(BeejuPalette.mint, BeejuPalette.leafGreen, k)!;
     for (var i = 1; i < 12; i++) {
       final s = i / 12;
       if (s > k) break;
@@ -133,10 +163,19 @@ class VinePainter extends CustomPainter {
     // flower bud at the tip
     final tip = at(k);
     final bloom = ((k - 0.6) / 0.4).clamp(0.0, 1.0);
-    final petals = Paint()..color = Color.lerp(BeejuPalette.leafGreen, BeejuPalette.goldenLife, bloom)!;
+    final petals = Paint()
+      ..color = Color.lerp(
+        BeejuPalette.leafGreen,
+        BeejuPalette.goldenLife,
+        bloom,
+      )!;
     for (var i = 0; i < 5; i++) {
       final a = i / 5 * math.pi * 2 + t * 0.4;
-      canvas.drawCircle(tip + Offset(math.cos(a), math.sin(a)) * (3 + bloom * 5), 3 + bloom * 3, petals);
+      canvas.drawCircle(
+        tip + Offset(math.cos(a), math.sin(a)) * (3 + bloom * 5),
+        3 + bloom * 3,
+        petals,
+      );
     }
     canvas.drawCircle(tip, 3.5, Paint()..color = BeejuPalette.warmCream);
   }
@@ -153,25 +192,40 @@ class BossBarPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2));
+    final r = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(size.height / 2),
+    );
     canvas.drawRRect(r, Paint()..color = const Color(0x99102C24));
     final w = size.width * hp.clamp(0.0, 1.0);
     if (w > 2) {
-      final fill = RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, w, size.height), Radius.circular(size.height / 2));
+      final fill = RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, w, size.height),
+        Radius.circular(size.height / 2),
+      );
       canvas.drawRRect(
         fill,
         Paint()
-          ..shader = ui.Gradient.linear(Offset.zero, Offset(size.width, 0), [
-            BeejuPalette.pollutionPurple,
-            const Color(0xFF8F5A9E),
-            const Color(0xFFFF8A3D),
-          ], [0, 0.7, 1]),
+          ..shader = ui.Gradient.linear(
+            Offset.zero,
+            Offset(size.width, 0),
+            [
+              BeejuPalette.pollutionPurple,
+              const Color(0xFF8F5A9E),
+              const Color(0xFFFF8A3D),
+            ],
+            [0, 0.7, 1],
+          ),
       );
       // drifting smoke puffs on the bar
       final puff = Paint()..color = const Color(0x40FFFFFF);
       for (var i = 0; i < 6; i++) {
         final x = (i * 53 + t * 30) % math.max(1, w);
-        canvas.drawCircle(Offset(x, size.height / 2 + math.sin(t * 2 + i) * 2), size.height * 0.28, puff);
+        canvas.drawCircle(
+          Offset(x, size.height / 2 + math.sin(t * 2 + i) * 2),
+          size.height * 0.28,
+          puff,
+        );
       }
     }
     canvas.drawRRect(
@@ -204,16 +258,24 @@ class LogoPainter extends CustomPainter {
           fontSize: size.height * 0.78,
           letterSpacing: size.height * 0.04,
           foreground: Paint()
-            ..shader = ui.Gradient.linear(Offset(0, 0), Offset(0, size.height), [
-              const Color(0xFFFFE7A0),
-              BeejuPalette.goldenLife,
-              BeejuPalette.warmWood,
-            ], [0, 0.55, 1]),
+            ..shader = ui.Gradient.linear(
+              Offset(0, 0),
+              Offset(0, size.height),
+              [
+                const Color(0xFFFFE7A0),
+                BeejuPalette.goldenLife,
+                BeejuPalette.warmWood,
+              ],
+              [0, 0.55, 1],
+            ),
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    final o = Offset((size.width - tp.width) / 2, (size.height - tp.height) / 2);
+    final o = Offset(
+      (size.width - tp.width) / 2,
+      (size.height - tp.height) / 2,
+    );
     final k = Curves.easeOutCubic.transform(reveal.clamp(0.0, 1.0));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
@@ -233,7 +295,10 @@ class LogoPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
     shadow.paint(canvas, o + Offset(0, size.height * 0.05));
-    canvas.saveLayer(Offset.zero & size, Paint()..color = Color.fromRGBO(0, 0, 0, k));
+    canvas.saveLayer(
+      Offset.zero & size,
+      Paint()..color = Color.fromRGBO(0, 0, 0, k),
+    );
     tp.paint(canvas, o);
     canvas.restore();
 
@@ -243,14 +308,19 @@ class LogoPainter extends CustomPainter {
     for (var i = 0; i < stems.length; i++) {
       final x = o.dx + tp.width * stems[i];
       final baseY = o.dy + tp.height * 0.18;
-      final g = Curves.easeOutBack.transform(((leafGrow - i * 0.08) * 1.6).clamp(0.0, 1.0));
+      final g = Curves.easeOutBack.transform(
+        ((leafGrow - i * 0.08) * 1.6).clamp(0.0, 1.0),
+      );
       if (g <= 0) continue;
       final stem = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = size.height * 0.025
         ..strokeCap = StrokeCap.round
         ..color = BeejuPalette.forestGreen;
-      final top = Offset(x + math.sin(t * 1.5 + i) * 3, baseY - size.height * 0.22 * g);
+      final top = Offset(
+        x + math.sin(t * 1.5 + i) * 3,
+        baseY - size.height * 0.22 * g,
+      );
       canvas.drawLine(Offset(x, baseY + size.height * 0.1), top, stem);
       for (final side in [-1.0, 1.0]) {
         final big = (i + (side > 0 ? 1 : 0)).isEven ? 1.0 : 0.78;
@@ -265,7 +335,10 @@ class LogoPainter extends CustomPainter {
         canvas.drawPath(
           leaf,
           Paint()
-            ..shader = ui.Gradient.linear(Offset.zero, Offset(side * 30, 0), [BeejuPalette.leafGreen, BeejuPalette.mint]),
+            ..shader = ui.Gradient.linear(Offset.zero, Offset(side * 30, 0), [
+              BeejuPalette.leafGreen,
+              BeejuPalette.mint,
+            ]),
         );
         canvas.drawLine(
           Offset.zero,
@@ -316,5 +389,6 @@ class HoldRingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(HoldRingPainter old) => old.progress != progress || old.t != t;
+  bool shouldRepaint(HoldRingPainter old) =>
+      old.progress != progress || old.t != t;
 }

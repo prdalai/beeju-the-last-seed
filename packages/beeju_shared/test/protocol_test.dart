@@ -10,12 +10,18 @@ T roundTrip<T extends BeejuMessage>(T m) {
 void main() {
   group('serialisation round trips', () {
     test('join', () {
-      final m = roundTrip(const JoinMsg(
-        token: '1234',
-        playerId: 'abc',
-        name: 'Asha',
-        caps: ControllerCaps(tilt: true, haptics: HapticSupport.coreHaptics, platform: 'ios'),
-      ));
+      final m = roundTrip(
+        const JoinMsg(
+          token: '1234',
+          playerId: 'abc',
+          name: 'Asha',
+          caps: ControllerCaps(
+            tilt: true,
+            haptics: HapticSupport.coreHaptics,
+            platform: 'ios',
+          ),
+        ),
+      );
       expect(m.token, '1234');
       expect(m.name, 'Asha');
       expect(m.caps.haptics, HapticSupport.coreHaptics);
@@ -42,12 +48,32 @@ void main() {
         const CalibrateMsg(seq: 7),
         const PingMsg(id: 1, sentAtMs: 1000),
         const ConnectedMsg(playerId: 'p', slot: 0, session: 's'),
-        const ModeMsg(mode: ControllerMode.sort, prompt: 'Sort', itemId: 4, itemKind: WasteKind.battery),
-        const StateMsg(phase: 2, timeLeft: 33.3, score: 900, water: 0.5, action: ActionKind.fillWater, carry: Carry.seed),
+        const ModeMsg(
+          mode: ControllerMode.sort,
+          prompt: 'Sort',
+          itemId: 4,
+          itemKind: WasteKind.battery,
+        ),
+        const StateMsg(
+          phase: 2,
+          timeLeft: 33.3,
+          score: 900,
+          water: 0.5,
+          action: ActionKind.fillWater,
+          carry: Carry.seed,
+        ),
         const HapticMsg(pattern: HapticPattern.plant, intensity: 0.7),
-        const FeedbackMsg(kind: FeedbackKind.wrong, text: 'Try dry', bin: WasteBin.dry),
+        const FeedbackMsg(
+          kind: FeedbackKind.wrong,
+          text: 'Try dry',
+          bin: WasteBin.dry,
+        ),
         const PhaseMsg(index: 3, title: 'Protect'),
-        const VictoryMsg(score: 5000, rank: 'Forest Guardian', message: 'Thanks'),
+        const VictoryMsg(
+          score: 5000,
+          rank: 'Forest Guardian',
+          message: 'Thanks',
+        ),
         const GameOverMsg(),
         const PongMsg(id: 1, sentAtMs: 1000),
         const ErrorMsg(code: 'bad_token', message: 'nope'),
@@ -80,16 +106,21 @@ void main() {
       'x' * 5000,
     ];
     for (final b in bad) {
-      test('rejects ${b.toString().length > 40 ? '${b.toString().substring(0, 40)}…' : b}', () {
-        expect(BeejuMessage.decode(b), isNull);
-      });
+      test(
+        'rejects ${b.toString().length > 40 ? '${b.toString().substring(0, 40)}…' : b}',
+        () {
+          expect(BeejuMessage.decode(b), isNull);
+        },
+      );
     }
 
     test('out of range values are clamped', () {
-      final m = BeejuMessage.decode('{"t":"mv","q":1,"x":50,"y":-9}')! as MoveMsg;
+      final m =
+          BeejuMessage.decode('{"t":"mv","q":1,"x":50,"y":-9}')! as MoveMsg;
       expect(m.x, 1);
       expect(m.y, -1);
-      final t = BeejuMessage.decode('{"t":"tilt","q":1,"p":7,"r":0}')! as TiltMsg;
+      final t =
+          BeejuMessage.decode('{"t":"tilt","q":1,"p":7,"r":0}')! as TiltMsg;
       expect(t.pour, 1);
     });
 
@@ -98,7 +129,11 @@ void main() {
     });
 
     test('long strings are truncated', () {
-      final m = BeejuMessage.decode('{"t":"join","v":1,"token":"1234","pid":"a","name":"${'n' * 200}"}')! as JoinMsg;
+      final m =
+          BeejuMessage.decode(
+                '{"t":"join","v":1,"token":"1234","pid":"a","name":"${'n' * 200}"}',
+              )!
+              as JoinMsg;
       expect(m.name.length, 24);
     });
   });

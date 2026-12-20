@@ -23,20 +23,20 @@ class GameStats {
   double get accuracy => sorted == 0 ? 0 : correct / sorted;
 
   Map<String, Object> toJson() => {
-        'score': score,
-        'wasteCollected': wasteCollected,
-        'correctSorts': correct,
-        'wrongSorts': wrong,
-        'accuracyPercent': (accuracy * 100).round(),
-        'maxCombo': maxCombo,
-        'seedsPlanted': seedsPlanted,
-        'waterings': waterings,
-        'treesRescued': treesRescued,
-        'guardsRepaired': guardsRepaired,
-        'treesSurviving': treesSurviving,
-        'bossDefeated': bossDefeated,
-        'restorationPercent': restoration.round(),
-      };
+    'score': score,
+    'wasteCollected': wasteCollected,
+    'correctSorts': correct,
+    'wrongSorts': wrong,
+    'accuracyPercent': (accuracy * 100).round(),
+    'maxCombo': maxCombo,
+    'seedsPlanted': seedsPlanted,
+    'waterings': waterings,
+    'treesRescued': treesRescued,
+    'guardsRepaired': guardsRepaired,
+    'treesSurviving': treesSurviving,
+    'bossDefeated': bossDefeated,
+    'restorationPercent': restoration.round(),
+  };
 }
 
 /// Guardian rank from a balanced, normalised performance score.
@@ -72,7 +72,9 @@ class RankResult {
     final restoration = (finalRestoration / 100).clamp(0.0, 1.0);
     final forest = (s.treesSurviving / 6).clamp(0.0, 1.0);
     final boss = s.bossDefeated ? 1.0 : 0.0;
-    final p = (0.30 * sorting + 0.30 * restoration + 0.30 * forest + 0.10 * boss).clamp(0.0, 1.0);
+    final p =
+        (0.30 * sorting + 0.30 * restoration + 0.30 * forest + 0.10 * boss)
+            .clamp(0.0, 1.0);
     return RankResult(p, titleFor(p));
   }
 }

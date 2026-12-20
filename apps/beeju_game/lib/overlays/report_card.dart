@@ -20,9 +20,13 @@ class ReportCardOverlay extends StatefulWidget {
   State<ReportCardOverlay> createState() => _ReportCardOverlayState();
 }
 
-class _ReportCardOverlayState extends State<ReportCardOverlay> with SingleTickerProviderStateMixin {
+class _ReportCardOverlayState extends State<ReportCardOverlay>
+    with SingleTickerProviderStateMixin {
   final GlobalKey _cardKey = GlobalKey();
-  late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
+  late final AnimationController _in = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..forward();
   String? _saved;
 
   @override
@@ -33,14 +37,16 @@ class _ReportCardOverlayState extends State<ReportCardOverlay> with SingleTicker
 
   Future<void> _save() async {
     try {
-      final boundary = _cardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      final boundary =
+          _cardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) return;
       final image = await boundary.toImage(pixelRatio: 2);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       if (bytes == null) return;
       final home = Platform.environment['HOME'] ?? Directory.systemTemp.path;
       final dir = Directory('$home/Downloads');
-      final path = '${dir.existsSync() ? dir.path : Directory.systemTemp.path}/beeju_guardian_${DateTime.now().millisecondsSinceEpoch}.png';
+      final path =
+          '${dir.existsSync() ? dir.path : Directory.systemTemp.path}/beeju_guardian_${DateTime.now().millisecondsSinceEpoch}.png';
       await File(path).writeAsBytes(bytes.buffer.asUint8List());
       setState(() => _saved = path);
     } catch (e) {
@@ -62,27 +68,47 @@ class _ReportCardOverlayState extends State<ReportCardOverlay> with SingleTicker
             return Container(
               color: Color.fromRGBO(16, 44, 36, 0.55 * _in.value),
               alignment: Alignment.center,
-              child: Transform.translate(offset: Offset(0, (1 - k) * 80 * u), child: Opacity(opacity: _in.value, child: child)),
+              child: Transform.translate(
+                offset: Offset(0, (1 - k) * 80 * u),
+                child: Opacity(opacity: _in.value, child: child),
+              ),
             );
           },
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              RepaintBoundary(key: _cardKey, child: _Card(r: r, u: u)),
+              RepaintBoundary(
+                key: _cardKey,
+                child: _Card(r: r, u: u),
+              ),
               SizedBox(height: 22 * u),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _PillButton(label: 'PLAY AGAIN', hint: 'Enter', u: u, primary: true, onTap: widget.game.restart),
+                  _PillButton(
+                    label: 'PLAY AGAIN',
+                    hint: 'Enter',
+                    u: u,
+                    primary: true,
+                    onTap: widget.game.restart,
+                  ),
                   SizedBox(width: 16 * u),
-                  _PillButton(label: 'NEW PLAYER', hint: 'N', u: u, onTap: widget.game.newPlayer),
+                  _PillButton(
+                    label: 'NEW PLAYER',
+                    hint: 'N',
+                    u: u,
+                    onTap: widget.game.newPlayer,
+                  ),
                   SizedBox(width: 16 * u),
                   _PillButton(label: 'SAVE CARD', hint: '', u: u, onTap: _save),
                 ],
               ),
               if (_saved != null) ...[
                 SizedBox(height: 10 * u),
-                Text(_saved!, style: BeejuType.label(12 * u, color: BeejuPalette.mint)),
+                Text(
+                  _saved!,
+                  style: BeejuType.label(12 * u, color: BeejuPalette.mint),
+                ),
               ],
             ],
           ),
@@ -114,20 +140,44 @@ class _Card extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1E5A40), BeejuPalette.forestGreen, BeejuPalette.nightForest],
+          colors: [
+            Color(0xFF1E5A40),
+            BeejuPalette.forestGreen,
+            BeejuPalette.nightForest,
+          ],
         ),
         borderRadius: BorderRadius.circular(40 * u),
-        border: Border.all(color: BeejuPalette.goldenLife.withValues(alpha: 0.55), width: 2.5),
-        boxShadow: [BoxShadow(color: const Color(0x88000000), blurRadius: 50 * u, offset: Offset(0, 20 * u))],
+        border: Border.all(
+          color: BeejuPalette.goldenLife.withValues(alpha: 0.55),
+          width: 2.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0x88000000),
+            blurRadius: 50 * u,
+            offset: Offset(0, 20 * u),
+          ),
+        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Column(
             children: [
-              SizedBox(width: 190 * u, height: 220 * u, child: _CelebratingBeeju(u: u)),
+              SizedBox(
+                width: 190 * u,
+                height: 220 * u,
+                child: _CelebratingBeeju(u: u),
+              ),
               SizedBox(height: 6 * u),
-              Text('GUARDIAN REPORT', style: BeejuType.label(12 * u, color: BeejuPalette.mint, weight: FontWeight.w800).copyWith(letterSpacing: 3)),
+              Text(
+                'GUARDIAN REPORT',
+                style: BeejuType.label(
+                  12 * u,
+                  color: BeejuPalette.mint,
+                  weight: FontWeight.w800,
+                ).copyWith(letterSpacing: 3),
+              ),
               SizedBox(height: 4 * u),
               Text(r.playerName, style: BeejuType.title(22 * u)),
             ],
@@ -137,7 +187,13 @@ class _Card extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(r.rank, style: BeejuType.title(40 * u, color: BeejuPalette.goldenLife)),
+                Text(
+                  r.rank,
+                  style: BeejuType.title(
+                    40 * u,
+                    color: BeejuPalette.goldenLife,
+                  ),
+                ),
                 SizedBox(height: 6 * u),
                 _RankBar(p: r.performance, u: u),
                 SizedBox(height: 16 * u),
@@ -152,7 +208,13 @@ class _Card extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(v, style: BeejuType.title(26 * u)),
-                            Text(k, style: BeejuType.label(12 * u, color: BeejuPalette.mint)),
+                            Text(
+                              k,
+                              style: BeejuType.label(
+                                12 * u,
+                                color: BeejuPalette.mint,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -165,12 +227,22 @@ class _Card extends StatelessWidget {
                     color: BeejuPalette.warmCream.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20 * u),
                   ),
-                  child: Text('“${r.message}”', style: BeejuType.label(16 * u, weight: FontWeight.w500).copyWith(fontStyle: FontStyle.italic)),
+                  child: Text(
+                    '“${r.message}”',
+                    style: BeejuType.label(
+                      16 * u,
+                      weight: FontWeight.w500,
+                    ).copyWith(fontStyle: FontStyle.italic),
+                  ),
                 ),
                 SizedBox(height: 10 * u),
                 Text(
                   'BEEJU · The Last Seed${r.demo ? '  ·  demo round' : ''}   —   A game score. Real change starts in your neighbourhood.',
-                  style: BeejuType.label(10 * u, color: BeejuPalette.warmCream.withValues(alpha: 0.55), weight: FontWeight.w500),
+                  style: BeejuType.label(
+                    10 * u,
+                    color: BeejuPalette.warmCream.withValues(alpha: 0.55),
+                    weight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),
@@ -194,13 +266,18 @@ class _RankBar extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (_, v, _) => Container(
         height: 10 * u,
-        decoration: BoxDecoration(color: const Color(0x33FFF5DA), borderRadius: BorderRadius.circular(6 * u)),
+        decoration: BoxDecoration(
+          color: const Color(0x33FFF5DA),
+          borderRadius: BorderRadius.circular(6 * u),
+        ),
         alignment: Alignment.centerLeft,
         child: FractionallySizedBox(
           widthFactor: v.clamp(0.02, 1.0),
           child: Container(
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [BeejuPalette.leafGreen, BeejuPalette.goldenLife]),
+              gradient: const LinearGradient(
+                colors: [BeejuPalette.leafGreen, BeejuPalette.goldenLife],
+              ),
               borderRadius: BorderRadius.circular(6 * u),
             ),
           ),
@@ -217,7 +294,8 @@ class _CelebratingBeeju extends StatefulWidget {
   State<_CelebratingBeeju> createState() => _CelebratingBeejuState();
 }
 
-class _CelebratingBeejuState extends State<_CelebratingBeeju> with SingleTickerProviderStateMixin {
+class _CelebratingBeejuState extends State<_CelebratingBeeju>
+    with SingleTickerProviderStateMixin {
   final rig = BeejuRig();
   late final Ticker _t;
   final _frame = ValueNotifier(0);
@@ -231,8 +309,7 @@ class _CelebratingBeejuState extends State<_CelebratingBeeju> with SingleTickerP
       rig.update(((e - _last).inMicroseconds / 1e6).clamp(0, 0.05));
       _last = e;
       _frame.value++;
-    })
-      ..start();
+    })..start();
   }
 
   @override
@@ -242,7 +319,8 @@ class _CelebratingBeejuState extends State<_CelebratingBeeju> with SingleTickerP
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(painter: _RigPainter(rig, _frame));
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _RigPainter(rig, _frame));
 }
 
 class _RigPainter extends CustomPainter {
@@ -251,10 +329,11 @@ class _RigPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final glow = Paint()
-      ..shader = ui.Gradient.radial(size.center(Offset.zero), size.width * 0.55, [
-        BeejuPalette.goldenLife.withValues(alpha: 0.35),
-        BeejuPalette.goldenLife.withValues(alpha: 0),
-      ]);
+      ..shader =
+          ui.Gradient.radial(size.center(Offset.zero), size.width * 0.55, [
+            BeejuPalette.goldenLife.withValues(alpha: 0.35),
+            BeejuPalette.goldenLife.withValues(alpha: 0),
+          ]);
     canvas.drawCircle(size.center(Offset.zero), size.width * 0.55, glow);
     canvas.translate(size.width / 2, size.height * 0.92);
     rig.render(canvas, scale: size.height * 0.8 / BeejuRig.height);
@@ -265,7 +344,13 @@ class _RigPainter extends CustomPainter {
 }
 
 class _PillButton extends StatefulWidget {
-  const _PillButton({required this.label, required this.hint, required this.u, required this.onTap, this.primary = false});
+  const _PillButton({
+    required this.label,
+    required this.hint,
+    required this.u,
+    required this.onTap,
+    this.primary = false,
+  });
   final String label;
   final String hint;
   final double u;
@@ -283,8 +368,12 @@ class _PillButtonState extends State<_PillButton> {
   @override
   Widget build(BuildContext context) {
     final u = widget.u;
-    final bg = widget.primary ? BeejuPalette.goldenLife : BeejuPalette.warmCream.withValues(alpha: _hover ? 0.22 : 0.12);
-    final fg = widget.primary ? BeejuPalette.nightForest : BeejuPalette.warmCream;
+    final bg = widget.primary
+        ? BeejuPalette.goldenLife
+        : BeejuPalette.warmCream.withValues(alpha: _hover ? 0.22 : 0.12);
+    final fg = widget.primary
+        ? BeejuPalette.nightForest
+        : BeejuPalette.warmCream;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -301,14 +390,29 @@ class _PillButtonState extends State<_PillButton> {
           duration: const Duration(milliseconds: 120),
           child: Container(
             padding: EdgeInsets.symmetric(horizontal: 26 * u, vertical: 14 * u),
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(40 * u)),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(40 * u),
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(widget.label, style: BeejuType.title(18 * u, color: fg).copyWith(shadows: [])),
+                Text(
+                  widget.label,
+                  style: BeejuType.title(
+                    18 * u,
+                    color: fg,
+                  ).copyWith(shadows: []),
+                ),
                 if (widget.hint.isNotEmpty) ...[
                   SizedBox(width: 10 * u),
-                  Text(widget.hint, style: BeejuType.label(12 * u, color: fg.withValues(alpha: 0.7)).copyWith(shadows: [])),
+                  Text(
+                    widget.hint,
+                    style: BeejuType.label(
+                      12 * u,
+                      color: fg.withValues(alpha: 0.7),
+                    ).copyWith(shadows: []),
+                  ),
                 ],
               ],
             ),

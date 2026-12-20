@@ -10,9 +10,9 @@ class GameConfig {
   /// The stage-demo configuration: 90 s round, predictable layout,
   /// slower telegraphs.
   const GameConfig.demo()
-      : phaseDuration = 22.5,
-        demo = true,
-        scoring = const ScoringConfig();
+    : phaseDuration = 22.5,
+      demo = true,
+      scoring = const ScoringConfig();
 
   final double phaseDuration;
   final bool demo;

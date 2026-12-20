@@ -30,19 +30,27 @@ class HudLayer extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (h.stage == Stage.intro) _IntroText(h: h, u: u),
-            if (h.stage == Stage.title || (h.stage == Stage.intro && h.logoReveal > 0)) _TitleScreen(h: h, u: u),
+            if (h.stage == Stage.title ||
+                (h.stage == Stage.intro && h.logoReveal > 0))
+              _TitleScreen(h: h, u: u),
             if (h.stage == Stage.awakening) _AwakeningPrompt(h: h, u: u),
             if (h.stage == Stage.playing) ...[
-              Padding(padding: pad, child: _PlayHud(h: h, u: u, game: game)),
+              Padding(
+                padding: pad,
+                child: _PlayHud(h: h, u: u, game: game),
+              ),
               _BannerView(game: game, u: u),
               if (h.paused || h.controllerLost) _PausePanel(h: h, u: u),
             ],
-            if (h.stage == Stage.ending && h.endingAlpha > 0) _EndingLine(h: h, u: u),
+            if (h.stage == Stage.ending && h.endingAlpha > 0)
+              _EndingLine(h: h, u: u),
             if (h.stage == Stage.report) ReportCardOverlay(game: game, u: u),
             if (h.stage == Stage.gameOver) _GameOverPanel(u: u),
             ValueListenableBuilder<String?>(
               valueListenable: game.devPanel,
-              builder: (_, panel, _) => panel == null ? const SizedBox.shrink() : DevPanel(game: game, panel: panel),
+              builder: (_, panel, _) => panel == null
+                  ? const SizedBox.shrink()
+                  : DevPanel(game: game, panel: panel),
             ),
           ],
         );
@@ -67,8 +75,11 @@ class _IntroText extends StatelessWidget {
         child: Text(
           h.introLine,
           textAlign: TextAlign.center,
-          style: BeejuType.label(40 * u, weight: FontWeight.w500, color: BeejuPalette.warmCream)
-              .copyWith(fontStyle: FontStyle.italic, letterSpacing: 1.2),
+          style: BeejuType.label(
+            40 * u,
+            weight: FontWeight.w500,
+            color: BeejuPalette.warmCream,
+          ).copyWith(fontStyle: FontStyle.italic, letterSpacing: 1.2),
         ),
       ),
     );
@@ -99,12 +110,24 @@ class _TitleScreen extends StatelessWidget {
               ),
               Opacity(
                 opacity: ((reveal - 0.5) * 2).clamp(0.0, 1.0),
-                child: Text('THE LAST SEED', style: BeejuType.title(26 * u, color: BeejuPalette.mint).copyWith(letterSpacing: 12 * u)),
+                child: Text(
+                  'THE LAST SEED',
+                  style: BeejuType.title(
+                    26 * u,
+                    color: BeejuPalette.mint,
+                  ).copyWith(letterSpacing: 12 * u),
+                ),
               ),
               SizedBox(height: 10 * u),
               Opacity(
                 opacity: ((reveal - 0.7) * 3).clamp(0.0, 1.0),
-                child: Text('Shake. Plant. Protect.', style: BeejuType.label(18 * u, color: BeejuPalette.warmCream.withValues(alpha: 0.8))),
+                child: Text(
+                  'Shake. Plant. Protect.',
+                  style: BeejuType.label(
+                    18 * u,
+                    color: BeejuPalette.warmCream.withValues(alpha: 0.8),
+                  ),
+                ),
               ),
             ],
           ),
@@ -121,11 +144,27 @@ class _TitleScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _KeyHint(k: 'Space', text: h.connected ? 'or hold Space' : 'Hold Space to play with the keyboard', u: u),
+                _KeyHint(
+                  k: 'Space',
+                  text: h.connected
+                      ? 'or hold Space'
+                      : 'Hold Space to play with the keyboard',
+                  u: u,
+                ),
                 SizedBox(height: 8 * u),
-                _KeyHint(k: 'G', text: h.demo ? 'Stage demo mode: ON (90 s)' : 'Stage demo mode: off', u: u),
+                _KeyHint(
+                  k: 'G',
+                  text: h.demo
+                      ? 'Stage demo mode: ON (90 s)'
+                      : 'Stage demo mode: off',
+                  u: u,
+                ),
                 SizedBox(height: 8 * u),
-                _KeyHint(k: 'F', text: 'Fullscreen    M  Mute    L  ${h.language}', u: u),
+                _KeyHint(
+                  k: 'F',
+                  text: 'Fullscreen    M  Mute    L  ${h.language}',
+                  u: u,
+                ),
               ],
             ),
           ),
@@ -148,34 +187,68 @@ class _PairingCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: BeejuPalette.nightForest.withValues(alpha: 0.82),
         borderRadius: BorderRadius.circular(34 * u),
-        border: Border.all(color: BeejuPalette.goldenLife.withValues(alpha: 0.25 + 0.3 * pulse), width: 2),
-        boxShadow: [BoxShadow(color: BeejuPalette.goldenLife.withValues(alpha: 0.12 + 0.1 * pulse), blurRadius: 40 * u)],
+        border: Border.all(
+          color: BeejuPalette.goldenLife.withValues(alpha: 0.25 + 0.3 * pulse),
+          width: 2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: BeejuPalette.goldenLife.withValues(
+              alpha: 0.12 + 0.1 * pulse,
+            ),
+            blurRadius: 40 * u,
+          ),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(h.connected ? 'Phone connected' : 'Scan to become the guardian',
-              textAlign: TextAlign.center, style: BeejuType.label(17 * u, weight: FontWeight.w700)),
+          Text(
+            h.connected ? 'Phone connected' : 'Scan to become the guardian',
+            textAlign: TextAlign.center,
+            style: BeejuType.label(17 * u, weight: FontWeight.w700),
+          ),
           SizedBox(height: 12 * u),
           if (h.serverError != null)
-            Text(h.serverError!, style: BeejuType.label(14 * u, color: BeejuPalette.dangerCoral))
+            Text(
+              h.serverError!,
+              style: BeejuType.label(14 * u, color: BeejuPalette.dangerCoral),
+            )
           else
             Container(
               padding: EdgeInsets.all(12 * u),
-              decoration: BoxDecoration(color: BeejuPalette.warmCream, borderRadius: BorderRadius.circular(22 * u)),
+              decoration: BoxDecoration(
+                color: BeejuPalette.warmCream,
+                borderRadius: BorderRadius.circular(22 * u),
+              ),
               child: QrImageView(
                 data: h.pairingUrl,
                 size: 190 * u,
                 padding: EdgeInsets.zero,
                 backgroundColor: BeejuPalette.warmCream,
-                eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.circle, color: BeejuPalette.forestGreen),
-                dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.circle, color: BeejuPalette.nightForest),
+                eyeStyle: const QrEyeStyle(
+                  eyeShape: QrEyeShape.circle,
+                  color: BeejuPalette.forestGreen,
+                ),
+                dataModuleStyle: const QrDataModuleStyle(
+                  dataModuleShape: QrDataModuleShape.circle,
+                  color: BeejuPalette.nightForest,
+                ),
               ),
             ),
           SizedBox(height: 12 * u),
-          Text('${h.host}:${h.port}', style: BeejuType.label(14 * u, color: BeejuPalette.mint)),
+          Text(
+            '${h.host}:${h.port}',
+            style: BeejuType.label(14 * u, color: BeejuPalette.mint),
+          ),
           SizedBox(height: 2 * u),
-          Text('Code  ${h.code}', style: BeejuType.title(24 * u, color: BeejuPalette.goldenLife).copyWith(letterSpacing: 6 * u)),
+          Text(
+            'Code  ${h.code}',
+            style: BeejuType.title(
+              24 * u,
+              color: BeejuPalette.goldenLife,
+            ).copyWith(letterSpacing: 6 * u),
+          ),
         ],
       ),
     );
@@ -198,12 +271,23 @@ class _KeyHint extends StatelessWidget {
           decoration: BoxDecoration(
             color: BeejuPalette.warmCream.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(10 * u),
-            border: Border.all(color: BeejuPalette.warmCream.withValues(alpha: 0.35)),
+            border: Border.all(
+              color: BeejuPalette.warmCream.withValues(alpha: 0.35),
+            ),
           ),
-          child: Text(k, style: BeejuType.label(13 * u, weight: FontWeight.w800)),
+          child: Text(
+            k,
+            style: BeejuType.label(13 * u, weight: FontWeight.w800),
+          ),
         ),
         SizedBox(width: 10 * u),
-        Text(text, style: BeejuType.label(14 * u, color: BeejuPalette.warmCream.withValues(alpha: 0.8))),
+        Text(
+          text,
+          style: BeejuType.label(
+            14 * u,
+            color: BeejuPalette.warmCream.withValues(alpha: 0.8),
+          ),
+        ),
       ],
     );
   }
@@ -229,7 +313,9 @@ class _AwakeningPrompt extends StatelessWidget {
           ),
           SizedBox(height: 14 * u),
           Text(
-            h.connected ? 'Hold the seed on your phone to give life' : 'Hold Space to give life',
+            h.connected
+                ? 'Hold the seed on your phone to give life'
+                : 'Hold Space to give life',
             style: BeejuType.title(28 * u),
           ),
         ],
@@ -249,7 +335,10 @@ class _EndingLine extends StatelessWidget {
       alignment: const Alignment(0, -0.62),
       child: Opacity(
         opacity: h.endingAlpha,
-        child: Text(h.endingLine, style: BeejuType.title(56 * u, color: BeejuPalette.warmCream)),
+        child: Text(
+          h.endingLine,
+          style: BeejuType.title(56 * u, color: BeejuPalette.warmCream),
+        ),
       ),
     );
   }
@@ -267,7 +356,10 @@ class _PlayHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final phaseProgress = (1 - h.phaseTimeLeft / h.phaseDuration).clamp(0.0, 1.0);
+    final phaseProgress = (1 - h.phaseTimeLeft / h.phaseDuration).clamp(
+      0.0,
+      1.0,
+    );
     final secs = h.timeLeft.ceil();
     final mm = (secs ~/ 60).toString();
     final ss = (secs % 60).toString().padLeft(2, '0');
@@ -305,18 +397,33 @@ class _PlayHud extends StatelessWidget {
                 ),
               ),
               SizedBox(height: 4 * u),
-              Text(h.phaseTitle.toUpperCase(), style: BeejuType.label(13 * u, weight: FontWeight.w800).copyWith(letterSpacing: 2.5 * u)),
+              Text(
+                h.phaseTitle.toUpperCase(),
+                style: BeejuType.label(
+                  13 * u,
+                  weight: FontWeight.w800,
+                ).copyWith(letterSpacing: 2.5 * u),
+              ),
               if (h.phase == 4) ...[
                 SizedBox(height: 8 * u),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('DHUAAN', style: BeejuType.label(12 * u, color: const Color(0xFFD9B8E6), weight: FontWeight.w800)),
+                    Text(
+                      'DHUAAN',
+                      style: BeejuType.label(
+                        12 * u,
+                        color: const Color(0xFFD9B8E6),
+                        weight: FontWeight.w800,
+                      ),
+                    ),
                     SizedBox(width: 10 * u),
                     SizedBox(
                       width: 260 * u,
                       height: 16 * u,
-                      child: CustomPaint(painter: BossBarPainter(h.bossHp, h.stageTime)),
+                      child: CustomPaint(
+                        painter: BossBarPainter(h.bossHp, h.stageTime),
+                      ),
                     ),
                   ],
                 ),
@@ -343,18 +450,34 @@ class _PlayHud extends StatelessWidget {
               if (h.combo >= 2)
                 Container(
                   margin: EdgeInsets.only(top: 6 * u),
-                  padding: EdgeInsets.symmetric(horizontal: 12 * u, vertical: 4 * u),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 12 * u,
+                    vertical: 4 * u,
+                  ),
                   decoration: BoxDecoration(
                     color: BeejuPalette.leafGreen.withValues(alpha: 0.9),
                     borderRadius: BorderRadius.circular(20 * u),
                   ),
-                  child: Text('x${h.combo} streak',
-                      style: BeejuType.label(15 * u, color: BeejuPalette.nightForest, weight: FontWeight.w800).copyWith(shadows: [])),
+                  child: Text(
+                    'x${h.combo} streak',
+                    style: BeejuType.label(
+                      15 * u,
+                      color: BeejuPalette.nightForest,
+                      weight: FontWeight.w800,
+                    ).copyWith(shadows: []),
+                  ),
                 ),
               if (h.demo)
                 Padding(
                   padding: EdgeInsets.only(top: 6 * u),
-                  child: Text('DEMO MODE', style: BeejuType.label(11 * u, color: BeejuPalette.goldenLife, weight: FontWeight.w800)),
+                  child: Text(
+                    'DEMO MODE',
+                    style: BeejuType.label(
+                      11 * u,
+                      color: BeejuPalette.goldenLife,
+                      weight: FontWeight.w800,
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -365,11 +488,26 @@ class _PlayHud extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('${h.restoration.round()}%', style: BeejuType.label(14 * u, weight: FontWeight.w800)),
+              Text(
+                '${h.restoration.round()}%',
+                style: BeejuType.label(14 * u, weight: FontWeight.w800),
+              ),
               SizedBox(height: 6 * u),
-              SizedBox(width: 40 * u, height: 260 * u, child: CustomPaint(painter: VinePainter(h.restoration, h.stageTime))),
+              SizedBox(
+                width: 40 * u,
+                height: 260 * u,
+                child: CustomPaint(
+                  painter: VinePainter(h.restoration, h.stageTime),
+                ),
+              ),
               SizedBox(height: 6 * u),
-              Text('CITY', style: BeejuType.label(11 * u, weight: FontWeight.w800).copyWith(letterSpacing: 2)),
+              Text(
+                'CITY',
+                style: BeejuType.label(
+                  11 * u,
+                  weight: FontWeight.w800,
+                ).copyWith(letterSpacing: 2),
+              ),
             ],
           ),
         ),
@@ -378,7 +516,10 @@ class _PlayHud extends StatelessWidget {
           Align(
             alignment: Alignment.bottomCenter,
             child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 18 * u, vertical: 10 * u),
+              padding: EdgeInsets.symmetric(
+                horizontal: 18 * u,
+                vertical: 10 * u,
+              ),
               decoration: BoxDecoration(
                 color: BeejuPalette.nightForest.withValues(alpha: 0.72),
                 borderRadius: BorderRadius.circular(30 * u),
@@ -388,14 +529,29 @@ class _PlayHud extends StatelessWidget {
                 children: [
                   if (h.hintKey.isNotEmpty) ...[
                     Container(
-                      padding: EdgeInsets.symmetric(horizontal: 9 * u, vertical: 3 * u),
-                      decoration: BoxDecoration(color: BeejuPalette.goldenLife, borderRadius: BorderRadius.circular(9 * u)),
-                      child: Text(h.hintKey,
-                          style: BeejuType.label(13 * u, color: BeejuPalette.nightForest, weight: FontWeight.w800).copyWith(shadows: [])),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 9 * u,
+                        vertical: 3 * u,
+                      ),
+                      decoration: BoxDecoration(
+                        color: BeejuPalette.goldenLife,
+                        borderRadius: BorderRadius.circular(9 * u),
+                      ),
+                      child: Text(
+                        h.hintKey,
+                        style: BeejuType.label(
+                          13 * u,
+                          color: BeejuPalette.nightForest,
+                          weight: FontWeight.w800,
+                        ).copyWith(shadows: []),
+                      ),
                     ),
                     SizedBox(width: 10 * u),
                   ],
-                  Text(h.hint, style: BeejuType.label(18 * u, weight: FontWeight.w700)),
+                  Text(
+                    h.hint,
+                    style: BeejuType.label(18 * u, weight: FontWeight.w700),
+                  ),
                 ],
               ),
             ),
@@ -403,8 +559,13 @@ class _PlayHud extends StatelessWidget {
         if (!h.connected)
           Align(
             alignment: Alignment.bottomRight,
-            child: Text('Keyboard  ·  WASD move  ·  Space act  ·  1-4 sort  ·  Shift shield',
-                style: BeejuType.label(12 * u, color: BeejuPalette.warmCream.withValues(alpha: 0.6))),
+            child: Text(
+              'Keyboard  ·  WASD move  ·  Space act  ·  1-4 sort  ·  Shift shield',
+              style: BeejuType.label(
+                12 * u,
+                color: BeejuPalette.warmCream.withValues(alpha: 0.6),
+              ),
+            ),
           ),
       ],
     );
@@ -416,11 +577,18 @@ class _ChargePainter extends CustomPainter {
   final double v;
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2));
+    final r = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(size.height / 2),
+    );
     canvas.drawRRect(r, Paint()..color = const Color(0x66102C24));
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width * v, size.height), Radius.circular(size.height / 2)),
-      Paint()..color = v >= 1 ? BeejuPalette.leafGreen : BeejuPalette.goldenLife,
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, size.width * v, size.height),
+        Radius.circular(size.height / 2),
+      ),
+      Paint()
+        ..color = v >= 1 ? BeejuPalette.leafGreen : BeejuPalette.goldenLife,
     );
   }
 
@@ -439,7 +607,10 @@ class _AnimatedScore extends StatelessWidget {
       tween: Tween(end: score.toDouble()),
       duration: const Duration(milliseconds: 450),
       curve: Curves.easeOutCubic,
-      builder: (_, v, _) => Text(v.round().toString(), style: BeejuType.title(44 * u, color: BeejuPalette.goldenLife)),
+      builder: (_, v, _) => Text(
+        v.round().toString(),
+        style: BeejuType.title(44 * u, color: BeejuPalette.goldenLife),
+      ),
     );
   }
 }
@@ -455,7 +626,8 @@ class _Portrait extends StatefulWidget {
   State<_Portrait> createState() => _PortraitState();
 }
 
-class _PortraitState extends State<_Portrait> with SingleTickerProviderStateMixin {
+class _PortraitState extends State<_Portrait>
+    with SingleTickerProviderStateMixin {
   final BeejuRig rig = BeejuRig();
   late final Ticker _ticker;
   final ValueNotifier<int> _frame = ValueNotifier(0);
@@ -470,8 +642,7 @@ class _PortraitState extends State<_Portrait> with SingleTickerProviderStateMixi
       rig.health = widget.health;
       rig.update(dt.clamp(0, 0.05));
       _frame.value++;
-    })
-      ..start();
+    })..start();
   }
 
   @override
@@ -492,7 +663,8 @@ class _PortraitState extends State<_Portrait> with SingleTickerProviderStateMixi
 }
 
 class _PortraitPainter extends CustomPainter {
-  _PortraitPainter(this.rig, this.health, Listenable repaint) : super(repaint: repaint);
+  _PortraitPainter(this.rig, this.health, Listenable repaint)
+    : super(repaint: repaint);
   final BeejuRig rig;
   final double health;
 
@@ -500,15 +672,32 @@ class _PortraitPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final r = size.shortestSide / 2 - 6;
-    canvas.drawCircle(c, r, Paint()..color = BeejuPalette.nightForest.withValues(alpha: 0.85));
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()..color = BeejuPalette.nightForest.withValues(alpha: 0.85),
+    );
     canvas.save();
     canvas.clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r - 2)));
-    canvas.drawCircle(c, r, Paint()..color = Color.lerp(const Color(0xFF6B6270), BeejuPalette.mint, health)!.withValues(alpha: 0.35));
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..color = Color.lerp(
+          const Color(0xFF6B6270),
+          BeejuPalette.mint,
+          health,
+        )!.withValues(alpha: 0.35),
+    );
     canvas.translate(c.dx, c.dy + r * 0.95);
     rig.render(canvas, scale: r * 1.55 / BeejuRig.height);
     canvas.restore();
     // health ring
-    final col = Color.lerp(BeejuPalette.dangerCoral, BeejuPalette.leafGreen, ((health - 0.2) / 0.6).clamp(0.0, 1.0))!;
+    final col = Color.lerp(
+      BeejuPalette.dangerCoral,
+      BeejuPalette.leafGreen,
+      ((health - 0.2) / 0.6).clamp(0.0, 1.0),
+    )!;
     canvas.drawArc(
       Rect.fromCircle(center: c, radius: r + 1),
       math.pi / 2,
@@ -554,8 +743,12 @@ class _BannerAnim extends StatefulWidget {
   State<_BannerAnim> createState() => _BannerAnimState();
 }
 
-class _BannerAnimState extends State<_BannerAnim> with SingleTickerProviderStateMixin {
-  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800))..forward();
+class _BannerAnimState extends State<_BannerAnim>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2800),
+  )..forward();
 
   @override
   void dispose() {
@@ -614,7 +807,10 @@ class _PausePanel extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(h.controllerLost ? 'Controller disconnected' : 'Paused', style: BeejuType.title(48 * u)),
+          Text(
+            h.controllerLost ? 'Controller disconnected' : 'Paused',
+            style: BeejuType.title(48 * u),
+          ),
           SizedBox(height: 14 * u),
           Text(
             h.controllerLost
@@ -642,7 +838,10 @@ class _GameOverPanel extends StatelessWidget {
         children: [
           Text('Beeju curled into a seed', style: BeejuType.title(48 * u)),
           SizedBox(height: 12 * u),
-          Text('Seeds wait. Seeds try again.  Press Space to retry', style: BeejuType.label(20 * u)),
+          Text(
+            'Seeds wait. Seeds try again.  Press Space to retry',
+            style: BeejuType.label(20 * u),
+          ),
         ],
       ),
     );

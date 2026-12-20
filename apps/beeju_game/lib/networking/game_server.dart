@@ -32,7 +32,8 @@ class ControllerConn {
     _ws.add(m.encode());
   }
 
-  Future<void> close([int code = WebSocketStatus.normalClosure]) => _ws.close(code);
+  Future<void> close([int code = WebSocketStatus.normalClosure]) =>
+      _ws.close(code);
 }
 
 /// Local-network host: HTTP (optional web controller) + WebSocket at /ws.
@@ -66,17 +67,23 @@ class GameServer {
   void Function(ControllerConn conn)? onLeave;
   void Function(ControllerConn conn, BeejuMessage msg)? onMessage;
 
-  PairingInfo get pairing => PairingInfo(host: host, port: port, session: session, code: code);
+  PairingInfo get pairing =>
+      PairingInfo(host: host, port: port, session: session, code: code);
 
   ControllerConn? get primary =>
       conns.where((c) => c.joined && c.slot == 0 && c.isOpen).firstOrNull;
 
-  Iterable<ControllerConn> get joined => conns.where((c) => c.joined && c.isOpen);
+  Iterable<ControllerConn> get joined =>
+      conns.where((c) => c.joined && c.isOpen);
 
   Future<void> start() async {
     host = await localAddress() ?? '127.0.0.1';
     try {
-      _http = await HttpServer.bind(InternetAddress.anyIPv4, port, shared: true);
+      _http = await HttpServer.bind(
+        InternetAddress.anyIPv4,
+        port,
+        shared: true,
+      );
     } on SocketException catch (e) {
       error = 'Port $port unavailable: ${e.message}';
       debugPrint(error);
@@ -120,10 +127,14 @@ class GameServer {
 
   Future<void> _handle(HttpRequest req) async {
     try {
-      if (req.uri.path == BeejuNet.wsPath && WebSocketTransformer.isUpgradeRequest(req)) {
+      if (req.uri.path == BeejuNet.wsPath &&
+          WebSocketTransformer.isUpgradeRequest(req)) {
         final ws = await WebSocketTransformer.upgrade(req);
         ws.pingInterval = const Duration(seconds: 2);
-        final conn = ControllerConn(ws, req.connectionInfo?.remoteAddress.address ?? '?');
+        final conn = ControllerConn(
+          ws,
+          req.connectionInfo?.remoteAddress.address ?? '?',
+        );
         conns.add(conn);
         ws.listen(
           (data) => _onFrame(conn, data),
@@ -184,35 +195,57 @@ class GameServer {
   void _join(ControllerConn c, JoinMsg m) {
     final bad = _badJoins[c.address] ?? 0;
     if (bad >= 12) {
-      c.send(const ErrorMsg(code: 'locked', message: 'Too many attempts. Wait a minute.'));
+      c.send(
+        const ErrorMsg(
+          code: 'locked',
+          message: 'Too many attempts. Wait a minute.',
+        ),
+      );
       c.close(WebSocketStatus.policyViolation);
       return;
     }
     if (m.version != BeejuNet.protocolVersion) {
-      c.send(const ErrorMsg(code: 'version', message: 'Update the controller app.'));
+      c.send(
+        const ErrorMsg(code: 'version', message: 'Update the controller app.'),
+      );
       c.close(WebSocketStatus.policyViolation);
       return;
     }
     final known = m.playerId.isNotEmpty && _slots.containsKey(m.playerId);
-    final fresh = DateTime.now().difference(_codeIssued) < BeejuNet.tokenLifetime;
+    final fresh =
+        DateTime.now().difference(_codeIssued) < BeejuNet.tokenLifetime;
     if (!known && (m.token != code || !fresh)) {
       _badJoins[c.address] = bad + 1;
       Timer(const Duration(minutes: 1), () => _badJoins.remove(c.address));
-      c.send(const ErrorMsg(code: 'bad_token', message: 'That code is not right. Scan again.'));
+      c.send(
+        const ErrorMsg(
+          code: 'bad_token',
+          message: 'That code is not right. Scan again.',
+        ),
+      );
       c.close(WebSocketStatus.policyViolation);
       return;
     }
     // Replace a stale connection from the same phone.
-    for (final old in conns.where((o) => o != c && o.playerId == m.playerId).toList()) {
+    for (final old
+        in conns.where((o) => o != c && o.playerId == m.playerId).toList()) {
       conns.remove(old);
       old.close(WebSocketStatus.goingAway);
     }
     var slot = _slots[m.playerId];
     if (slot == null) {
       final used = joined.map((j) => j.slot).toSet();
-      slot = List.generate(BeejuNet.maxPlayers, (i) => i).where((i) => !used.contains(i)).firstOrNull;
+      slot = List.generate(
+        BeejuNet.maxPlayers,
+        (i) => i,
+      ).where((i) => !used.contains(i)).firstOrNull;
       if (slot == null) {
-        c.send(const ErrorMsg(code: 'full', message: 'Four guardians are already playing.'));
+        c.send(
+          const ErrorMsg(
+            code: 'full',
+            message: 'Four guardians are already playing.',
+          ),
+        );
         c.close(WebSocketStatus.policyViolation);
         return;
       }
@@ -281,9 +314,11 @@ class GameServer {
     }
     if (path == '/index.html') {
       res.headers.contentType = ContentType.html;
-      res.write('<html><body style="background:#102C24;color:#FFF5DA;font-family:sans-serif;'
-          'text-align:center;padding-top:30vh"><h1>BEEJU</h1><p>Open the Beeju controller app '
-          'and scan the code on the big screen.</p></body></html>');
+      res.write(
+        '<html><body style="background:#102C24;color:#FFF5DA;font-family:sans-serif;'
+        'text-align:center;padding-top:30vh"><h1>BEEJU</h1><p>Open the Beeju controller app '
+        'and scan the code on the big screen.</p></body></html>',
+      );
       await res.close();
       return;
     }
@@ -328,7 +363,8 @@ class GameServer {
     final ext = path.split('.').last.toLowerCase();
     return switch (ext) {
       'html' => ContentType.html,
-      'js' || 'mjs' => ContentType('application', 'javascript', charset: 'utf-8'),
+      'js' ||
+      'mjs' => ContentType('application', 'javascript', charset: 'utf-8'),
       'json' => ContentType.json,
       'wasm' => ContentType('application', 'wasm'),
       'css' => ContentType('text', 'css', charset: 'utf-8'),
@@ -352,13 +388,16 @@ class GameServer {
   /// Best-guess LAN IPv4 address of this Mac.
   static Future<String?> localAddress() async {
     try {
-      final ifaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
+      final ifaces = await NetworkInterface.list(
+        type: InternetAddressType.IPv4,
+      );
       String? fallback;
       for (final i in ifaces) {
         for (final a in i.addresses) {
           if (a.isLoopback || a.isLinkLocal) continue;
           final ip = a.address;
-          final private = ip.startsWith('192.168.') ||
+          final private =
+              ip.startsWith('192.168.') ||
               ip.startsWith('10.') ||
               RegExp(r'^172\.(1[6-9]|2\d|3[01])\.').hasMatch(ip);
           if (private && (i.name == 'en0' || i.name == 'en1')) return ip;

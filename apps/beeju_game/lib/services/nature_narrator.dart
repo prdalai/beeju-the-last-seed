@@ -79,27 +79,62 @@ class NatureNarrator {
 
   static const _local = <String, Map<NarratorLanguage, List<String>>>{
     'sorted': {
-      NarratorLanguage.english: ['Right bin, happy city!', 'You sort like a true guardian!', 'Clean streets breathe easier.'],
-      NarratorLanguage.hindi: ['सही डिब्बा, खुश शहर!', 'वाह, एकदम सही!', 'साफ़ गली, खुली साँस।'],
-      NarratorLanguage.marathi: ['योग्य डबा, आनंदी शहर!', 'वा, अगदी बरोबर!', 'स्वच्छ रस्ता, मोकळा श्वास।'],
+      NarratorLanguage.english: [
+        'Right bin, happy city!',
+        'You sort like a true guardian!',
+        'Clean streets breathe easier.',
+      ],
+      NarratorLanguage.hindi: [
+        'सही डिब्बा, खुश शहर!',
+        'वाह, एकदम सही!',
+        'साफ़ गली, खुली साँस।',
+      ],
+      NarratorLanguage.marathi: [
+        'योग्य डबा, आनंदी शहर!',
+        'वा, अगदी बरोबर!',
+        'स्वच्छ रस्ता, मोकळा श्वास।',
+      ],
     },
     'planted': {
-      NarratorLanguage.english: ['A new friend is growing!', 'Roots down, hope up!', 'Grow, little one, grow!'],
-      NarratorLanguage.hindi: ['एक नया दोस्त उग रहा है!', 'जड़ें नीचे, उम्मीद ऊपर!'],
+      NarratorLanguage.english: [
+        'A new friend is growing!',
+        'Roots down, hope up!',
+        'Grow, little one, grow!',
+      ],
+      NarratorLanguage.hindi: [
+        'एक नया दोस्त उग रहा है!',
+        'जड़ें नीचे, उम्मीद ऊपर!',
+      ],
       NarratorLanguage.marathi: ['नवा मित्र वाढतोय!', 'मुळे खाली, आशा वर!'],
     },
     'watered': {
-      NarratorLanguage.english: ['You remembered the thirsty trees!', 'Ahh, a cool drink!', 'Every drop counts!'],
-      NarratorLanguage.hindi: ['प्यासे पेड़ों को याद रखा!', 'हर बूँद कीमती है!'],
-      NarratorLanguage.marathi: ['तहानलेल्या झाडांची आठवण ठेवलीस!', 'प्रत्येक थेंब मोलाचा!'],
+      NarratorLanguage.english: [
+        'You remembered the thirsty trees!',
+        'Ahh, a cool drink!',
+        'Every drop counts!',
+      ],
+      NarratorLanguage.hindi: [
+        'प्यासे पेड़ों को याद रखा!',
+        'हर बूँद कीमती है!',
+      ],
+      NarratorLanguage.marathi: [
+        'तहानलेल्या झाडांची आठवण ठेवलीस!',
+        'प्रत्येक थेंब मोलाचा!',
+      ],
     },
     'rescued': {
-      NarratorLanguage.english: ['You saved an old friend!', 'This tree will remember you.'],
+      NarratorLanguage.english: [
+        'You saved an old friend!',
+        'This tree will remember you.',
+      ],
       NarratorLanguage.hindi: ['तुमने एक पुराने दोस्त को बचाया!'],
       NarratorLanguage.marathi: ['तू एका जुन्या मित्राला वाचवलंस!'],
     },
     'boss': {
-      NarratorLanguage.english: ['Dhuaan is here. Stay close to the trees!', 'Together, we are stronger than smoke!'],
+      NarratorLanguage.english: [
+        'Dhuaan is here. Stay close to the trees!',
+        'Together, we are stronger than smoke!',
+      ],
       NarratorLanguage.hindi: ['धुआँ आ गया! पेड़ों के पास रहो!'],
       NarratorLanguage.marathi: ['धुआं आला! झाडांजवळ राहा!'],
     },
@@ -132,7 +167,11 @@ class NatureNarrator {
   /// A ≤12-word in-game reaction. Returns the local line immediately via
   /// [onLine], then (if Claude answers in time) nothing else — in-game
   /// lines must not arrive late. So we only use Claude when idle and fast.
-  void react(String moment, Map<String, Object> context, void Function(String line) onLine) {
+  void react(
+    String moment,
+    Map<String, Object> context,
+    void Function(String line) onLine,
+  ) {
     final fallback = localLine(moment);
     if (!online || _inFlight) {
       if (fallback.isNotEmpty) onLine(fallback);
@@ -147,18 +186,21 @@ class NatureNarrator {
       }
     });
     _ask(
-      system: _system,
-      prompt: 'Moment: $moment. Game stats: ${jsonEncode(context)}. '
-          'Reply in ${language.label} with ONE short excited line from Beeju, '
-          'at most 12 words, no quotes, no emojis.',
-      maxWords: 12,
-      timeout: const Duration(milliseconds: 2400),
-    ).then((line) {
-      timer.cancel();
-      if (delivered) return;
-      delivered = true;
-      onLine(line ?? fallback);
-    }).whenComplete(() => _inFlight = false);
+          system: _system,
+          prompt:
+              'Moment: $moment. Game stats: ${jsonEncode(context)}. '
+              'Reply in ${language.label} with ONE short excited line from Beeju, '
+              'at most 12 words, no quotes, no emojis.',
+          maxWords: 12,
+          timeout: const Duration(milliseconds: 2400),
+        )
+        .then((line) {
+          timer.cancel();
+          if (delivered) return;
+          delivered = true;
+          onLine(line ?? fallback);
+        })
+        .whenComplete(() => _inFlight = false);
   }
 
   /// The ≤35-word personalised end-of-game message.
@@ -167,7 +209,8 @@ class NatureNarrator {
     if (!online) return fallback;
     final line = await _ask(
       system: _system,
-      prompt: 'The round is over. Final stats: ${jsonEncode(stats)}. '
+      prompt:
+          'The round is over. Final stats: ${jsonEncode(stats)}. '
           'Write Beeju\'s warm, personal thank-you to the player in ${language.label}, '
           'at most 35 words, mentioning one specific thing they did well '
           '(based on the stats) and one gentle hope for their real neighbourhood. '
@@ -238,7 +281,10 @@ class NatureNarrator {
   /// Cleans a model reply; null if unusable.
   @visibleForTesting
   static String? validate(String raw, int maxWords) {
-    var t = raw.trim().replaceAll(RegExp(r'^["“”\x27]+|["“”\x27]+$'), '').trim();
+    var t = raw
+        .trim()
+        .replaceAll(RegExp(r'^["“”\x27]+|["“”\x27]+$'), '')
+        .trim();
     t = t.replaceAll(RegExp(r'\s+'), ' ');
     if (t.isEmpty) return null;
     final words = t.split(' ');

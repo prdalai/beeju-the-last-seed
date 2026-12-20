@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../game/beeju_game.dart';
+import '../game/world/world_renderer.dart';
 import '../overlays/hud_layer.dart';
 
 /// Root widget: the Flame game canvas with the Flutter HUD layered above.
@@ -34,15 +35,22 @@ class _BeejuAppState extends State<BeejuApp> {
     // Developer screenshots: F12, or every N seconds when BEEJU_SHOTS=<dir>.
     final dir = Platform.environment['BEEJU_SHOTS'];
     if (dir != null && dir.isNotEmpty) {
-      final every = int.tryParse(Platform.environment['BEEJU_SHOT_EVERY'] ?? '') ?? 3;
-      _autoShots = Timer.periodic(Duration(seconds: every), (_) => _screenshot(dir));
+      final every =
+          int.tryParse(Platform.environment['BEEJU_SHOT_EVERY'] ?? '') ?? 3;
+      _autoShots = Timer.periodic(
+        Duration(seconds: every),
+        (_) => _screenshot(dir),
+      );
     }
     HardwareKeyboard.instance.addHandler(_onKey);
   }
 
   bool _onKey(KeyEvent e) {
     if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.f12) {
-      _screenshot(Platform.environment['BEEJU_SHOTS'] ?? '${Platform.environment['HOME']}/Downloads');
+      _screenshot(
+        Platform.environment['BEEJU_SHOTS'] ??
+            '${Platform.environment['HOME']}/Downloads',
+      );
       return true;
     }
     return false;
@@ -50,13 +58,15 @@ class _BeejuAppState extends State<BeejuApp> {
 
   Future<void> _screenshot(String dir) async {
     try {
-      final boundary = _shotKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      final boundary =
+          _shotKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) return;
       final img = await boundary.toImage(pixelRatio: 1);
       final data = await img.toByteData(format: ui.ImageByteFormat.png);
       if (data == null) return;
       Directory(dir).createSync(recursive: true);
-      final name = '${(_shot++).toString().padLeft(3, '0')}_${game.stage.name}_p${game.session.phase}.png';
+      final name =
+          '${(_shot++).toString().padLeft(3, '0')}_${game.stage.name}_p${game.session.phase}.png';
       await File('$dir/$name').writeAsBytes(data.buffer.asUint8List());
     } catch (e) {
       debugPrint('screenshot failed: $e');
@@ -75,7 +85,10 @@ class _BeejuAppState extends State<BeejuApp> {
     return MaterialApp(
       title: 'BEEJU — The Last Seed',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: const Color(0xFF0A1A15)),
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF0A1A15),
+      ),
       home: Scaffold(
         body: RepaintBoundary(
           key: _shotKey,
@@ -83,7 +96,7 @@ class _BeejuAppState extends State<BeejuApp> {
             fit: StackFit.expand,
             children: [
               GameWidget(game: game, autofocus: true),
-              HudLayer(game: game),
+              if (!WorldRenderer.skip.contains('hud')) HudLayer(game: game),
             ],
           ),
         ),

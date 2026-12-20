@@ -63,7 +63,10 @@ class GameCamera {
     if (_shakeT > 0) {
       _shakeT -= dt;
       final a = _shakeAmp * math.max(0, _shakeT) * 4;
-      _shake = Offset((_rng.nextDouble() - 0.5) * a, (_rng.nextDouble() - 0.5) * a);
+      _shake = Offset(
+        (_rng.nextDouble() - 0.5) * a,
+        (_rng.nextDouble() - 0.5) * a,
+      );
       if (_shakeT <= 0) {
         _shakeAmp = 0;
         _shake = Offset.zero;
@@ -77,6 +80,8 @@ class GameCamera {
     canvas.translate(-pos.dx + _shake.dx, -pos.dy + _shake.dy);
   }
 
-  Offset worldToScreen(Offset w) =>
-      Offset((w.dx - pos.dx) * scale + screen.width / 2, (w.dy - pos.dy) * scale + screen.height / 2);
+  Offset worldToScreen(Offset w) => Offset(
+    (w.dx - pos.dx) * scale + screen.width / 2,
+    (w.dy - pos.dy) * scale + screen.height / 2,
+  );
 }

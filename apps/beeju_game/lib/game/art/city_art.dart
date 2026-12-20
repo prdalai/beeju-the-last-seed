@@ -51,7 +51,7 @@ class CityArt {
     final c = Canvas(rec);
     const view = Rect.fromLTRB(-600, -1200, 3000, 1400);
     paintBackdrop(c, view, parallaxReference, 50, 0);
-    paintGround(c, view, 50, 0);
+    GroundLayer.warmUp();
     paintLake(c, const Rect.fromLTWH(110, 820, 660, 420), 0.5, 0, const []);
     paintTaxi(c, 0);
     paintHandPump(c, 0.5, 0.5, 0);

@@ -23,12 +23,12 @@ class PairingInfo {
   final int version;
 
   Uri toUri() => Uri(
-        scheme: 'http',
-        host: host,
-        port: port,
-        path: '/',
-        queryParameters: {'s': session, 'c': code, 'v': '$version'},
-      );
+    scheme: 'http',
+    host: host,
+    port: port,
+    path: '/',
+    queryParameters: {'s': session, 'c': code, 'v': '$version'},
+  );
 
   Uri get webSocketUri =>
       Uri(scheme: 'ws', host: host, port: port, path: BeejuNet.wsPath);

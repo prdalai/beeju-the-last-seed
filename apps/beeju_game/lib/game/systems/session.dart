@@ -53,7 +53,8 @@ class Plant {
 
   int get stage => growth.floor().clamp(0, 4);
   bool get thirsty => water < 0.98;
-  bool get needsCare => alive && (water < 0.4 || guard == GuardState.broken || plastic);
+  bool get needsCare =>
+      alive && (water < 0.4 || guard == GuardState.broken || plastic);
 
   /// Contribution to the forest (0..1).
   double get vitality => alive ? (growth / 4) * (0.3 + 0.7 * health) : 0;
@@ -87,7 +88,7 @@ enum SessionState { ready, playing, charging, finale, won, lost }
 /// dependencies beyond dart:ui geometry, so it is fully unit-testable.
 class GameSession {
   GameSession({this.config = const GameConfig(), int seed = 7})
-      : _rng = math.Random(seed) {
+    : _rng = math.Random(seed) {
     _setup();
   }
 
@@ -158,14 +159,20 @@ class GameSession {
   // ---------------- derived ----------------
   double get timeLeft => phase == 0
       ? config.roundDuration
-      : math.max(0, (4 - phase) * config.phaseDuration + (config.phaseDuration - phaseTime));
+      : math.max(
+          0,
+          (4 - phase) * config.phaseDuration +
+              (config.phaseDuration - phaseTime),
+        );
 
   double get phaseTimeLeft => math.max(0, config.phaseDuration - phaseTime);
 
-  WasteItem? get carriedWaste =>
-      carriedWasteId == null ? null : waste.where((w) => w.id == carriedWasteId).firstOrNull;
+  WasteItem? get carriedWaste => carriedWasteId == null
+      ? null
+      : waste.where((w) => w.id == carriedWasteId).firstOrNull;
 
-  Iterable<WasteItem> get groundWaste => waste.where((w) => w.id != carriedWasteId);
+  Iterable<WasteItem> get groundWaste =>
+      waste.where((w) => w.id != carriedWasteId);
 
   bool get isPlaying =>
       state == SessionState.playing || state == SessionState.charging;
@@ -216,20 +223,36 @@ class GameSession {
     // Weighted: mostly everyday wet/dry, some special and sanitary.
     final r = _rng.nextDouble();
     final pool = r < 0.42
-        ? const [WasteKind.bananaPeel, WasteKind.appleCore, WasteKind.vegScraps, WasteKind.teaLeaves, WasteKind.leftoverFood]
+        ? const [
+            WasteKind.bananaPeel,
+            WasteKind.appleCore,
+            WasteKind.vegScraps,
+            WasteKind.teaLeaves,
+            WasteKind.leftoverFood,
+          ]
         : r < 0.82
-            ? const [WasteKind.plasticBottle, WasteKind.cardboard, WasteKind.newspaper, WasteKind.metalCan, WasteKind.packaging]
-            : r < 0.93
-                ? const [WasteKind.battery, WasteKind.brokenPhone, WasteKind.bulb]
-                : const [WasteKind.sanitaryPad, WasteKind.diaper];
+        ? const [
+            WasteKind.plasticBottle,
+            WasteKind.cardboard,
+            WasteKind.newspaper,
+            WasteKind.metalCan,
+            WasteKind.packaging,
+          ]
+        : r < 0.93
+        ? const [WasteKind.battery, WasteKind.brokenPhone, WasteKind.bulb]
+        : const [WasteKind.sanitaryPad, WasteKind.diaper];
     return pool[_rng.nextInt(pool.length)];
   }
 
   Offset _randomFreeSpot() {
     for (var i = 0; i < 60; i++) {
       final p = Offset(
-        WorldLayout.walkable.left + 60 + _rng.nextDouble() * (WorldLayout.walkable.width - 120),
-        WorldLayout.walkable.top + 80 + _rng.nextDouble() * (WorldLayout.walkable.height - 140),
+        WorldLayout.walkable.left +
+            60 +
+            _rng.nextDouble() * (WorldLayout.walkable.width - 120),
+        WorldLayout.walkable.top +
+            80 +
+            _rng.nextDouble() * (WorldLayout.walkable.height - 140),
       );
       if (_insideLake(p, 40)) continue;
       if ((p - WorldLayout.station).distance < 230) continue;
@@ -240,7 +263,10 @@ class GameSession {
       if (waste.any((w) => (w.pos - p).distance < 90)) continue;
       return p;
     }
-    return Offset(400 + _rng.nextDouble() * 1600, 400 + _rng.nextDouble() * 300);
+    return Offset(
+      400 + _rng.nextDouble() * 1600,
+      400 + _rng.nextDouble() * 300,
+    );
   }
 
   WasteItem _spawnWaste(WasteKind kind, Offset p, {bool fromBoss = false}) {
@@ -312,7 +338,9 @@ class GameSession {
     if (state == SessionState.charging) return ControllerMode.charge;
     if (!isPlaying) return ControllerMode.move;
     if (carry == Carry.waste) return ControllerMode.sort;
-    if (carry == Carry.seed && _nearestFreePatch() != null) return ControllerMode.plant;
+    if (carry == Carry.seed && _nearestFreePatch() != null) {
+      return ControllerMode.plant;
+    }
     if (water > 0 && _pourCandidate() != null) return ControllerMode.pour;
     return ControllerMode.move;
   }
@@ -320,17 +348,24 @@ class GameSession {
   ActionKind get contextAction {
     if (!isPlaying || state == SessionState.charging) return ActionKind.none;
     if (carry == Carry.waste) return ActionKind.none;
-    if (phase == 4 && water >= config.burstCost && _nearestTornado(170) != null) {
+    if (phase == 4 &&
+        water >= config.burstCost &&
+        _nearestTornado(170) != null) {
       return ActionKind.burst;
     }
-    if (carry == Carry.none && _nearestWaste() != null) return ActionKind.pickUp;
+    if (carry == Carry.none && _nearestWaste() != null) {
+      return ActionKind.pickUp;
+    }
     final t = _nearestTree(config.treeRadius, (p) => p.plastic);
     if (t != null && carry == Carry.none) return ActionKind.clear;
-    if (_nearestTree(config.treeRadius, (p) => p.guard == GuardState.broken) != null) {
+    if (_nearestTree(config.treeRadius, (p) => p.guard == GuardState.broken) !=
+        null) {
       return ActionKind.repair;
     }
     if (water < 0.98 && _nearWater()) return ActionKind.fillWater;
-    if (carry == Carry.none && seedReady && phase >= 2 &&
+    if (carry == Carry.none &&
+        seedReady &&
+        phase >= 2 &&
         (pos - WorldLayout.compost).distance < config.compostRadius) {
       return ActionKind.takeSeed;
     }
@@ -350,14 +385,21 @@ class GameSession {
         _events.add(WastePicked(w.id, w.kind, w.pos));
       case ActionKind.fillWater:
         water = 1;
-        _events.add(WaterFilled((pos - WorldLayout.handPump).distance < config.waterSourceRadius));
+        _events.add(
+          WaterFilled(
+            (pos - WorldLayout.handPump).distance < config.waterSourceRadius,
+          ),
+        );
       case ActionKind.takeSeed:
         carry = Carry.seed;
         seedReady = false;
         _seedTimer = 1.2;
         _events.add(const SeedTaken());
       case ActionKind.repair:
-        final t = _nearestTree(config.treeRadius, (p) => p.guard == GuardState.broken);
+        final t = _nearestTree(
+          config.treeRadius,
+          (p) => p.guard == GuardState.broken,
+        );
         if (t == null) return;
         t.guard = GuardState.intact;
         stats.guardsRepaired++;
@@ -414,7 +456,16 @@ class GameSession {
       if (bin == WasteBin.wet) compostFill = math.min(1, compostFill + 0.2);
       final pts = _addScore(config.scoring.correctSort);
       if (phase == 4) _damageBoss(0.03);
-      _events.add(WasteSorted(id: w.id, kind: w.kind, chosen: bin, correctBin: correctBin, correct: true, points: pts));
+      _events.add(
+        WasteSorted(
+          id: w.id,
+          kind: w.kind,
+          chosen: bin,
+          correctBin: correctBin,
+          correct: true,
+          points: pts,
+        ),
+      );
       if (combo % config.scoring.comboEvery == 0) {
         final cp = _addScore(config.scoring.combo);
         stats.combos++;
@@ -424,7 +475,16 @@ class GameSession {
       combo = 0;
       stats.wrong++;
       final pts = _addScore(config.scoring.wrongSort);
-      _events.add(WasteSorted(id: w.id, kind: w.kind, chosen: bin, correctBin: correctBin, correct: false, points: pts));
+      _events.add(
+        WasteSorted(
+          id: w.id,
+          kind: w.kind,
+          chosen: bin,
+          correctBin: correctBin,
+          correct: false,
+          points: pts,
+        ),
+      );
     }
   }
 
@@ -475,7 +535,9 @@ class GameSession {
     dt = math.min(dt, 1 / 20); // bounded step
     time += dt;
 
-    if (state == SessionState.ready || state == SessionState.won || state == SessionState.lost) {
+    if (state == SessionState.ready ||
+        state == SessionState.won ||
+        state == SessionState.lost) {
       _smoothRestoration(dt);
       return;
     }
@@ -521,15 +583,21 @@ class GameSession {
       input = Offset.zero; // stale input never moves Beeju
     }
     // Beeju stands still while sorting, charging or in the finale.
-    if (carry == Carry.waste || state != SessionState.playing) input = Offset.zero;
+    if (carry == Carry.waste || state != SessionState.playing) {
+      input = Offset.zero;
+    }
     final target = input * config.maxSpeed;
     final diff = target - vel;
-    final rate = (target.distance > vel.distance ? config.accel : config.decel) * dt;
+    final rate =
+        (target.distance > vel.distance ? config.accel : config.decel) * dt;
     vel = diff.distance <= rate ? target : vel + diff / diff.distance * rate;
     var next = pos + vel * dt;
     // Keep inside the park and out of the lake.
     final r = WorldLayout.walkable;
-    next = Offset(next.dx.clamp(r.left, r.right), next.dy.clamp(r.top, r.bottom));
+    next = Offset(
+      next.dx.clamp(r.left, r.right),
+      next.dy.clamp(r.top, r.bottom),
+    );
     if (_insideLake(next, -30)) {
       next = pos;
       vel = vel * 0.2;
@@ -553,7 +621,9 @@ class GameSession {
   void _updateWater(double dt) {
     final stale = time - _pourAt > BeejuNet.pourTimeout.inMilliseconds / 1000;
     final amount = stale ? 0.0 : _pourInput;
-    final target = controllerMode == ControllerMode.pour ? _pourCandidate() : null;
+    final target = controllerMode == ControllerMode.pour
+        ? _pourCandidate()
+        : null;
     final wasPouring = pouring;
     pouring = false;
     pourTarget = null;
@@ -569,7 +639,10 @@ class GameSession {
         time - target.lastWaterReward > config.waterRewardCooldown) {
       target._wasThirsty = false;
       target.lastWaterReward = time;
-      target.growthTarget = math.min(4, target.growthTarget + config.wateringGrowth);
+      target.growthTarget = math.min(
+        4,
+        target.growthTarget + config.wateringGrowth,
+      );
       stats.waterings++;
       final pts = _addScore(config.scoring.water);
       _events.add(PlantWatered(target.id, target.pos, pts));
@@ -593,10 +666,13 @@ class GameSession {
       if (t.growth < t.growthTarget) {
         final before = t.stage;
         t.growth = math.min(t.growthTarget, t.growth + dt * 0.85);
-        if (t.stage > before) _events.add(TreeStageReached(t.id, t.stage, t.pos));
+        if (t.stage > before) {
+          _events.add(TreeStageReached(t.id, t.stage, t.pos));
+        }
       }
       if (!isPlaying && state != SessionState.finale) continue;
-      final decay = waterDecay + (heatWave > 0 ? config.heatWaterDecay * 0.7 : 0);
+      final decay =
+          waterDecay + (heatWave > 0 ? config.heatWaterDecay * 0.7 : 0);
       t.water = math.max(0, t.water - decay * dt);
       if (t.water < config.thirstyThreshold) t._wasThirsty = true;
       var dh = 0.0;
@@ -610,11 +686,21 @@ class GameSession {
         if (t.plastic) dh -= 0.015;
       }
       t.health = (t.health + dh * dt).clamp(0.0, 1.0);
-      if (t.water > 0.4 && t.health > 0.6 && t.growthTarget < 4 && t.growth >= t.growthTarget) {
-        t.growthTarget = math.min(4, t.growthTarget + config.passiveGrowth * dt);
+      if (t.water > 0.4 &&
+          t.health > 0.6 &&
+          t.growthTarget < 4 &&
+          t.growth >= t.growthTarget) {
+        t.growthTarget = math.min(
+          4,
+          t.growthTarget + config.passiveGrowth * dt,
+        );
       }
-      if (t.existing && !t.rescued && t.health >= 0.85 && t.water >= 0.5 &&
-          t.guard != GuardState.broken && !t.plastic) {
+      if (t.existing &&
+          !t.rescued &&
+          t.health >= 0.85 &&
+          t.water >= 0.5 &&
+          t.guard != GuardState.broken &&
+          !t.plastic) {
         t.rescued = true;
         stats.treesRescued++;
         final pts = _addScore(config.scoring.rescue);
@@ -630,7 +716,9 @@ class GameSession {
   void _updateSeeds(double dt) {
     if (!seedReady && carry != Carry.seed) {
       _seedTimer -= dt;
-      if (_seedTimer <= 0 && WorldLayout.soilPatches.length > plants.where((p) => p.patch >= 0).length) {
+      if (_seedTimer <= 0 &&
+          WorldLayout.soilPatches.length >
+              plants.where((p) => p.patch >= 0).length) {
         seedReady = true;
       }
     }
@@ -672,12 +760,16 @@ class GameSession {
 
     // The living forest weakens Dhuaan continuously.
     final forest = plants.fold<double>(0, (s, p) => s + p.vitality);
-    if (state == SessionState.playing) _damageBoss(0.0045 * forest * dt, silent: true);
+    if (state == SessionState.playing) {
+      _damageBoss(0.0045 * forest * dt, silent: true);
+    }
 
     if (state == SessionState.charging) {
       final alive = plants.where((p) => p.alive && p.growth >= 1).length;
       final f = (alive / 8).clamp(0.0, 1.0);
-      final chargeTime = config.chargeTimeSlow + (config.chargeTimeFast - config.chargeTimeSlow) * f;
+      final chargeTime =
+          config.chargeTimeSlow +
+          (config.chargeTimeFast - config.chargeTimeSlow) * f;
       if (holdingHeart) {
         charge = math.min(1, charge + dt / chargeTime);
         if (charge >= 1 && !_chargeFullSent) {
@@ -693,7 +785,8 @@ class GameSession {
     }
 
     final remaining = config.phaseDuration - phaseTime;
-    if (!chargeAvailable && (remaining <= config.finalChargeAt || bossHp <= 0.3)) {
+    if (!chargeAvailable &&
+        (remaining <= config.finalChargeAt || bossHp <= 0.3)) {
       chargeAvailable = true;
       state = SessionState.charging;
       telegraph = null;
@@ -736,11 +829,15 @@ class GameSession {
     // Tornados
     for (final tor in List.of(tornados)) {
       tor.age += dt;
-      final target = plants.where((p) => p.id == tor.targetTree && p.alive).firstOrNull;
+      final target = plants
+          .where((p) => p.id == tor.targetTree && p.alive)
+          .firstOrNull;
       final goal = target?.pos ?? pos;
       final d = goal - tor.pos;
       final speed = config.demo ? 110.0 : 140.0;
-      if (d.distance > 1) tor.pos += d / d.distance * math.min(d.distance, speed * dt);
+      if (d.distance > 1) {
+        tor.pos += d / d.distance * math.min(d.distance, speed * dt);
+      }
       if ((tor.pos - pos).distance < 60) {
         if (shieldT > 0) {
           tornados.remove(tor);
@@ -754,7 +851,11 @@ class GameSession {
         target.health = math.max(0, target.health - 0.4);
         if (target.guard == GuardState.intact) target.guard = GuardState.broken;
         _events.add(AttackImpact(BossAttackKind.tornado, tor.pos));
-        _spawnWaste(_randomKind(), tor.pos + const Offset(-50, 30), fromBoss: true);
+        _spawnWaste(
+          _randomKind(),
+          tor.pos + const Offset(-50, 30),
+          fromBoss: true,
+        );
       } else if (tor.age > 14) {
         tornados.remove(tor);
       }
@@ -770,11 +871,15 @@ class GameSession {
       if (!w.hitBeeju && prev <= pos.dy && w.y >= pos.dy) {
         w.hitBeeju = true;
         if (shieldT <= 0) _hurt(Offset(pos.dx, w.y));
-        _events.add(AttackImpact(BossAttackKind.smokeWave, Offset(pos.dx, w.y)));
+        _events.add(
+          AttackImpact(BossAttackKind.smokeWave, Offset(pos.dx, w.y)),
+        );
       }
       if (w.y > WorldLayout.height + 100) waves.remove(w);
     }
-    if (rain.isEmpty && tornados.isEmpty && waves.every((w) => w.telegraph >= 1)) {
+    if (rain.isEmpty &&
+        tornados.isEmpty &&
+        waves.every((w) => w.telegraph >= 1)) {
       telegraph = null;
     }
   }
@@ -787,7 +892,9 @@ class GameSession {
         rain.add(RainDrop(pos + Offset(vel.dx * 0.3, vel.dy * 0.3), 0));
         final alive = plants.where((p) => p.alive).toList()..shuffle(_rng);
         for (final t in alive.take(2)) {
-          rain.add(RainDrop(t.pos + Offset(_rng.nextDouble() * 60 - 30, 20), 0.25));
+          rain.add(
+            RainDrop(t.pos + Offset(_rng.nextDouble() * 60 - 30, 20), 0.25),
+          );
         }
         rain.add(RainDrop(_randomFreeSpot(), 0.4));
       case BossAttackKind.tornado:
@@ -845,8 +952,15 @@ class GameSession {
     final onGround = groundWaste.length;
     final cleanliness = (1 - onGround / config.initialWaste).clamp(0.0, 1.0);
     final sorted = (stats.correct / 12).clamp(0.0, 1.0);
-    final forest = (plants.fold<double>(0, (s, p) => s + p.vitality) / 5).clamp(0.0, 1.0);
-    var r = 30 * cleanliness + 10 * sorted + 45 * forest + 15 * (1 - bossHp) * (phase == 4 ? 1 : 0);
+    final forest = (plants.fold<double>(0, (s, p) => s + p.vitality) / 5).clamp(
+      0.0,
+      1.0,
+    );
+    var r =
+        30 * cleanliness +
+        10 * sorted +
+        45 * forest +
+        15 * (1 - bossHp) * (phase == 4 ? 1 : 0);
     if (phase == 4 && !bossDefeated) r -= 12 * bossPresence * bossHp;
     if (bossDefeated) r = math.min(100, r + 30);
     restorationTarget = r.clamp(0.0, 100.0);
@@ -948,25 +1062,29 @@ class GameSession {
   }
 
   bool _nearWater() =>
-      (pos - WorldLayout.handPump).distance < config.waterSourceRadius || _insideLake(pos, 70);
+      (pos - WorldLayout.handPump).distance < config.waterSourceRadius ||
+      _insideLake(pos, 70);
 
   // ======================================================================
   // Developer shortcuts (F4, F5, F7, F8)
   // ======================================================================
 
-  void debugSpawnWaste() => _spawnWaste(_randomKind(), pos + const Offset(90, 20));
+  void debugSpawnWaste() =>
+      _spawnWaste(_randomKind(), pos + const Offset(90, 20));
 
   void debugPlant() {
     for (var i = 0; i < WorldLayout.soilPatches.length; i++) {
       if (!isPatchFree(i)) continue;
-      plants.add(Plant(
-        id: _nextId++,
-        species: TreeSpecies.values[i % 4],
-        pos: WorldLayout.soilPatches[i],
-        existing: false,
-        patch: i,
-        water: 0.2,
-      )..growthTarget = 2);
+      plants.add(
+        Plant(
+          id: _nextId++,
+          species: TreeSpecies.values[i % 4],
+          pos: WorldLayout.soilPatches[i],
+          existing: false,
+          patch: i,
+          water: 0.2,
+        )..growthTarget = 2,
+      );
       return;
     }
   }

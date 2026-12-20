@@ -140,7 +140,10 @@ sealed class BeejuMessage {
       case PongMsg.kType:
         return PongMsg(id: _int(j['id']), sentAtMs: _int(j['ts']));
       case ErrorMsg.kType:
-        return ErrorMsg(code: _str(j['code'], 32), message: _str(j['msg'], 120));
+        return ErrorMsg(
+          code: _str(j['code'], 32),
+          message: _str(j['msg'], 120),
+        );
     }
     return null;
   }
@@ -164,8 +167,11 @@ class ControllerCaps {
   /// `ios`, `android`, `web`, ...
   final String platform;
 
-  Map<String, Object?> toJson() =>
-      {'tilt': tilt, 'hap': haptics.name, 'pf': platform};
+  Map<String, Object?> toJson() => {
+    'tilt': tilt,
+    'hap': haptics.name,
+    'pf': platform,
+  };
 
   static ControllerCaps fromJson(Object? j) {
     if (j is! Map) return const ControllerCaps();
@@ -173,7 +179,10 @@ class ControllerCaps {
       tilt: j['tilt'] == true,
       haptics: HapticSupport.tryParse(j['hap']),
       platform: j['pf'] is String
-          ? (j['pf'] as String).substring(0, (j['pf'] as String).length.clamp(0, 16))
+          ? (j['pf'] as String).substring(
+              0,
+              (j['pf'] as String).length.clamp(0, 16),
+            )
           : 'unknown',
     );
   }
@@ -214,19 +223,24 @@ class JoinMsg extends BeejuMessage {
   String get type => kType;
   @override
   Map<String, Object?> toJson() => {
-        't': kType,
-        'v': version,
-        'token': token,
-        'pid': playerId,
-        'name': name,
-        'caps': caps.toJson(),
-      };
+    't': kType,
+    'v': version,
+    'token': token,
+    'pid': playerId,
+    'name': name,
+    'caps': caps.toJson(),
+  };
 }
 
 /// Movement vector in [-1, 1]² (x right, y down on screen). Sent at
 /// [BeejuNet.moveHz] while input is active; a zero vector on release.
 class MoveMsg extends BeejuMessage {
-  const MoveMsg({required this.seq, required this.x, required this.y, this.tilt = false});
+  const MoveMsg({
+    required this.seq,
+    required this.x,
+    required this.y,
+    this.tilt = false,
+  });
   static const kType = 'mv';
   final int seq;
   final double x;
@@ -239,12 +253,12 @@ class MoveMsg extends BeejuMessage {
   String get type => kType;
   @override
   Map<String, Object?> toJson() => {
-        't': kType,
-        'q': seq,
-        'x': _round(x),
-        'y': _round(y),
-        if (tilt) 'k': 1,
-      };
+    't': kType,
+    'q': seq,
+    'x': _round(x),
+    'y': _round(y),
+    if (tilt) 'k': 1,
+  };
 }
 
 enum ControllerAction {
@@ -291,8 +305,12 @@ class SortMsg extends BeejuMessage {
   @override
   String get type => kType;
   @override
-  Map<String, Object?> toJson() =>
-      {'t': kType, 'q': seq, 'id': itemId, 'bin': bin.name};
+  Map<String, Object?> toJson() => {
+    't': kType,
+    'q': seq,
+    'id': itemId,
+    'bin': bin.name,
+  };
 }
 
 /// A detected gentle shake (or the accessible tap alternative).
@@ -304,14 +322,22 @@ class ShakeMsg extends BeejuMessage {
   @override
   String get type => kType;
   @override
-  Map<String, Object?> toJson() =>
-      {'t': kType, 'q': seq, if (tapped) 'tap': true};
+  Map<String, Object?> toJson() => {
+    't': kType,
+    'q': seq,
+    if (tapped) 'tap': true,
+  };
 }
 
 /// Pour intent while in [ControllerMode.pour], sent at ~30 Hz.
 /// [pour] is 0 (level) .. 1 (full flow). The host decides consumption.
 class TiltMsg extends BeejuMessage {
-  const TiltMsg({required this.seq, required this.pour, this.roll = 0, this.touch = false});
+  const TiltMsg({
+    required this.seq,
+    required this.pour,
+    this.roll = 0,
+    this.touch = false,
+  });
   static const kType = 'tilt';
   final int seq;
   final double pour;
@@ -325,12 +351,12 @@ class TiltMsg extends BeejuMessage {
   String get type => kType;
   @override
   Map<String, Object?> toJson() => {
-        't': kType,
-        'q': seq,
-        'p': _round(pour),
-        'r': _round(roll),
-        if (touch) 'h': 1,
-      };
+    't': kType,
+    'q': seq,
+    'p': _round(pour),
+    'r': _round(roll),
+    if (touch) 'h': 1,
+  };
 }
 
 enum HoldTarget {
@@ -407,12 +433,22 @@ class ConnectedMsg extends BeejuMessage {
   @override
   String get type => kType;
   @override
-  Map<String, Object?> toJson() =>
-      {'t': kType, 'v': version, 'pid': playerId, 'slot': slot, 's': session};
+  Map<String, Object?> toJson() => {
+    't': kType,
+    'v': version,
+    'pid': playerId,
+    'slot': slot,
+    's': session,
+  };
 }
 
 class ModeMsg extends BeejuMessage {
-  const ModeMsg({required this.mode, this.prompt = '', this.itemId, this.itemKind});
+  const ModeMsg({
+    required this.mode,
+    this.prompt = '',
+    this.itemId,
+    this.itemKind,
+  });
   static const kType = 'mode';
   final ControllerMode mode;
 
@@ -426,12 +462,12 @@ class ModeMsg extends BeejuMessage {
   String get type => kType;
   @override
   Map<String, Object?> toJson() => {
-        't': kType,
-        'm': mode.name,
-        if (prompt.isNotEmpty) 'prompt': prompt,
-        if (itemId != null) 'id': itemId,
-        if (itemKind != null) 'kind': itemKind!.name,
-      };
+    't': kType,
+    'm': mode.name,
+    if (prompt.isNotEmpty) 'prompt': prompt,
+    if (itemId != null) 'id': itemId,
+    if (itemKind != null) 'kind': itemKind!.name,
+  };
 }
 
 /// Compact game state, sent when it changes (throttled to ~15 Hz).
@@ -478,19 +514,19 @@ class StateMsg extends BeejuMessage {
   String get type => kType;
   @override
   Map<String, Object?> toJson() => {
-        't': kType,
-        'ph': phase,
-        'tl': _round(timeLeft),
-        'sc': score,
-        'cb': combo,
-        'hp': _round(health),
-        'w': _round(water),
-        'r': _round(restoration),
-        'a': action.name,
-        'c': carry.name,
-        'ch': _round(charge),
-        'po': pouring ? 1 : 0,
-      };
+    't': kType,
+    'ph': phase,
+    'tl': _round(timeLeft),
+    'sc': score,
+    'cb': combo,
+    'hp': _round(health),
+    'w': _round(water),
+    'r': _round(restoration),
+    'a': action.name,
+    'c': carry.name,
+    'ch': _round(charge),
+    'po': pouring ? 1 : 0,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -507,8 +543,11 @@ class HapticMsg extends BeejuMessage {
   @override
   String get type => kType;
   @override
-  Map<String, Object?> toJson() =>
-      {'t': kType, 'p': pattern.name, 'i': _round(intensity)};
+  Map<String, Object?> toJson() => {
+    't': kType,
+    'p': pattern.name,
+    'i': _round(intensity),
+  };
 }
 
 enum FeedbackKind {
@@ -544,11 +583,11 @@ class FeedbackMsg extends BeejuMessage {
   String get type => kType;
   @override
   Map<String, Object?> toJson() => {
-        't': kType,
-        'k': kind.name,
-        if (text.isNotEmpty) 'text': text,
-        if (bin != null) 'bin': bin!.name,
-      };
+    't': kType,
+    'k': kind.name,
+    if (text.isNotEmpty) 'text': text,
+    if (bin != null) 'bin': bin!.name,
+  };
 }
 
 class PhaseMsg extends BeejuMessage {
@@ -578,12 +617,12 @@ class VictoryMsg extends BeejuMessage {
   String get type => kType;
   @override
   Map<String, Object?> toJson() => {
-        't': kType,
-        'score': score,
-        'rank': rank,
-        'msg': message,
-        'line': phoneLine,
-      };
+    't': kType,
+    'score': score,
+    'rank': rank,
+    'msg': message,
+    'line': phoneLine,
+  };
 }
 
 class GameOverMsg extends BeejuMessage {

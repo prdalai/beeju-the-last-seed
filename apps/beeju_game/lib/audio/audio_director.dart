@@ -75,13 +75,18 @@ class AudioDirector {
   Future<void> init() async {
     FlameAudio.updatePrefix('assets/');
     try {
-      await Future.wait(Sfx.values.map((s) async {
-        try {
-          _pools[s] = await FlameAudio.createPool(s.file, maxPlayers: _frequent[s] ?? 2);
-        } catch (e) {
-          debugPrint('audio: missing ${s.file}');
-        }
-      }));
+      await Future.wait(
+        Sfx.values.map((s) async {
+          try {
+            _pools[s] = await FlameAudio.createPool(
+              s.file,
+              maxPlayers: _frequent[s] ?? 2,
+            );
+          } catch (e) {
+            debugPrint('audio: missing ${s.file}');
+          }
+        }),
+      );
       for (final l in const [
         'music_title',
         'music_base',
@@ -94,7 +99,9 @@ class AudioDirector {
         'energy_charge',
       ]) {
         try {
-          final file = l.startsWith('music') ? 'music/$l.wav' : (l.startsWith('amb') ? 'music/$l.wav' : 'sounds/$l.wav');
+          final file = l.startsWith('music')
+              ? 'music/$l.wav'
+              : (l.startsWith('amb') ? 'music/$l.wav' : 'sounds/$l.wav');
           final p = AudioPlayer()..audioCache = FlameAudio.audioCache;
           await p.setReleaseMode(ReleaseMode.loop);
           await p.setSource(AssetSource(file));
@@ -117,7 +124,11 @@ class AudioDirector {
     if (!_ready || muted.value) return;
     final pool = _pools[s];
     if (pool == null) return;
-    unawaited(pool.start(volume: (volume * sfxVolume * master).clamp(0.0, 1.0)).catchError((_) => () async {}));
+    unawaited(
+      pool
+          .start(volume: (volume * sfxVolume * master).clamp(0.0, 1.0))
+          .catchError((_) => () async {}),
+    );
   }
 
   /// Set the target volume (0..1, before master/music scaling) of a loop.
@@ -142,7 +153,9 @@ class AudioDirector {
         if (cur != target) _apply(name, e.value, target);
         continue;
       }
-      final speed = name.startsWith('water') || name.startsWith('energy') ? 6.0 : 1.2;
+      final speed = name.startsWith('water') || name.startsWith('energy')
+          ? 6.0
+          : 1.2;
       final next = cur + (target - cur) * math.min(1, dt * speed);
       _apply(name, e.value, (next - target).abs() < 0.004 ? target : next);
     }
@@ -151,7 +164,9 @@ class AudioDirector {
   void _apply(String name, AudioPlayer p, double v) {
     final was = _loopVol[name]!;
     _loopVol[name] = v;
-    final scale = name.startsWith('music') || name.startsWith('amb') ? musicVolume : sfxVolume;
+    final scale = name.startsWith('music') || name.startsWith('amb')
+        ? musicVolume
+        : sfxVolume;
     final out = (v * scale * master).clamp(0.0, 1.0);
     if (v > 0 && was == 0) {
       unawaited(p.setVolume(out).then((_) => p.resume()).catchError((_) {}));
@@ -163,7 +178,12 @@ class AudioDirector {
   }
 
   /// Adaptive score: sparse when polluted, full and joyful when restored.
-  void setMusicMood({required double restoration, required bool boss, required bool playing, bool title = false}) {
+  void setMusicMood({
+    required double restoration,
+    required bool boss,
+    required bool playing,
+    bool title = false,
+  }) {
     final r = (restoration / 100).clamp(0.0, 1.0);
     if (title) {
       setLoop('music_title', 0.55);

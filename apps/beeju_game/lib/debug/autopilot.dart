@@ -41,15 +41,22 @@ class Autopilot {
       _cool = 0.35;
       _sorts++;
       final right = WasteRules.standard.binFor(w.kind);
-      final bin = _sorts % mistakeEvery == 0 ? WasteBin.values[(right.index + 1) % 4] : right;
+      final bin = _sorts % mistakeEvery == 0
+          ? WasteBin.values[(right.index + 1) % 4]
+          : right;
       s.sort(w.id, bin);
       return;
     }
 
     // Boss: shield against waves and rain near us.
     if (s.phase == 4) {
-      final danger = s.waves.any((wv) => wv.telegraph >= 1 && (wv.y - s.pos.dy).abs() < 160) ||
-          s.rain.any((d) => d.delay <= 0 && d.t > 0.6 && (d.pos - s.pos).distance < 100);
+      final danger =
+          s.waves.any(
+            (wv) => wv.telegraph >= 1 && (wv.y - s.pos.dy).abs() < 160,
+          ) ||
+          s.rain.any(
+            (d) => d.delay <= 0 && d.t > 0.6 && (d.pos - s.pos).distance < 100,
+          );
       if (danger) s.pressPower();
     }
 
@@ -87,11 +94,20 @@ class Autopilot {
     }
   }
 
-  bool _anyThirsty(GameSession s) => s.plants.any((p) => p.alive && p.water < 0.6);
+  bool _anyThirsty(GameSession s) =>
+      s.plants.any((p) => p.alive && p.water < 0.6);
 
   Offset? _goal(GameSession s) {
-    final careTree = _closest(s, s.plants.where((p) => p.alive && (p.guard == GuardState.broken || p.plastic)).map((p) => p.pos));
-    final thirsty = _closest(s, s.plants.where((p) => p.alive && p.water < 0.6).map((p) => p.pos));
+    final careTree = _closest(
+      s,
+      s.plants
+          .where((p) => p.alive && (p.guard == GuardState.broken || p.plastic))
+          .map((p) => p.pos),
+    );
+    final thirsty = _closest(
+      s,
+      s.plants.where((p) => p.alive && p.water < 0.6).map((p) => p.pos),
+    );
     if (s.carry == Carry.seed) {
       final free = <Offset>[];
       for (var i = 0; i < WorldLayout.soilPatches.length; i++) {

@@ -119,27 +119,32 @@ class ReportData {
   final bool demo;
 
   ReportData withMessage(String m) => ReportData(
-        playerName: playerName,
-        score: score,
-        accuracy: accuracy,
-        correct: correct,
-        wrong: wrong,
-        planted: planted,
-        surviving: surviving,
-        rescued: rescued,
-        restoration: restoration,
-        rank: rank,
-        performance: performance,
-        maxCombo: maxCombo,
-        message: m,
-        demo: demo,
-      );
+    playerName: playerName,
+    score: score,
+    accuracy: accuracy,
+    correct: correct,
+    wrong: wrong,
+    planted: planted,
+    surviving: surviving,
+    rescued: rescued,
+    restoration: restoration,
+    rank: rank,
+    performance: performance,
+    maxCombo: maxCombo,
+    message: m,
+    demo: demo,
+  );
 }
 
 /// A short-lived banner (phase titles, combos, hazards).
 @immutable
 class GameBanner {
-  const GameBanner(this.title, this.subtitle, this.id, {this.tone = BannerTone.info});
+  const GameBanner(
+    this.title,
+    this.subtitle,
+    this.id, {
+    this.tone = BannerTone.info,
+  });
   final String title;
   final String subtitle;
   final int id;

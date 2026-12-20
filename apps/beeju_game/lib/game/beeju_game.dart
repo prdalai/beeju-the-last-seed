@@ -5,6 +5,7 @@ import 'package:beeju_shared/beeju_shared.dart';
 import 'package:flame/game.dart';
 import 'package:flame/events.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -44,9 +45,13 @@ class BeejuGame extends FlameGame with KeyboardEvents {
 
   final bool devMode;
   bool demoMode;
-  Autopilot? autopilot = const bool.fromEnvironment('AUTOPILOT') ? Autopilot() : null;
+  Autopilot? autopilot = const bool.fromEnvironment('AUTOPILOT')
+      ? Autopilot()
+      : null;
 
-  final GameServer server = GameServer();
+  final GameServer server = GameServer(
+    port: int.tryParse(const String.fromEnvironment('PORT')) ?? BeejuNet.defaultPort,
+  );
   final AudioDirector audio = AudioDirector();
   final NatureNarrator narrator = NatureNarrator();
   final GameCamera cam = GameCamera();
@@ -113,13 +118,29 @@ class BeejuGame extends FlameGame with KeyboardEvents {
   double _stateT = 0;
 
   // perf
+  /// Periodic `perf ...` log lines: on in dev mode, AUTOPILOT or PERF builds.
+  late final bool perfLog =
+      devMode ||
+      const bool.fromEnvironment('AUTOPILOT') ||
+      const bool.fromEnvironment('PERF');
+  int _ftBuildUs = 0, _ftRasterUs = 0, _ftRasterMaxUs = 0, _ftCount = 0;
+  void _onTimings(List<FrameTiming> ts) {
+    for (final t in ts) {
+      _ftBuildUs += t.buildDuration.inMicroseconds;
+      final r = t.rasterDuration.inMicroseconds;
+      _ftRasterUs += r;
+      if (r > _ftRasterMaxUs) _ftRasterMaxUs = r;
+      _ftCount++;
+    }
+  }
+
   final List<double> frameTimes = List.filled(120, 0);
   int _frameIdx = 0;
 
   GameSession _newSession() => GameSession(
-        config: demoMode ? const GameConfig.demo() : const GameConfig(),
-        seed: demoMode ? 42 : DateTime.now().millisecondsSinceEpoch & 0xffff,
-      );
+    config: demoMode ? const GameConfig.demo() : const GameConfig(),
+    seed: demoMode ? 42 : DateTime.now().millisecondsSinceEpoch & 0xffff,
+  );
 
   @override
   Color backgroundColor() => const Color(0xFF0A1A15);
@@ -127,6 +148,7 @@ class BeejuGame extends FlameGame with KeyboardEvents {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
+    if (perfLog) SchedulerBinding.instance.addTimingsCallback(_onTimings);
     CityArt.warmUp();
     server
       ..onJoin = _onJoin
@@ -179,7 +201,12 @@ class BeejuGame extends FlameGame with KeyboardEvents {
       beeju.play(BeejuState.wake);
       audio.play(Sfx.seedCrack);
       audio.play(Sfx.beejuChirp, volume: 0.9);
-      particles.burst(session.pos + const Offset(0, -10), BeejuPalette.goldenLife, n: 30, speed: 220);
+      particles.burst(
+        session.pos + const Offset(0, -10),
+        BeejuPalette.goldenLife,
+        n: 30,
+        speed: 220,
+      );
       particles.leaves(session.pos, n: 10, z: 20);
       _haptic(HapticPattern.growth);
     }
@@ -274,11 +301,9 @@ class BeejuGame extends FlameGame with KeyboardEvents {
       demo: demoMode,
     );
     report.value = data;
-    server.sendPrimary(VictoryMsg(
-      score: session.score,
-      rank: rank.title,
-      message: data.message,
-    ));
+    server.sendPrimary(
+      VictoryMsg(score: session.score, rank: rank.title, message: data.message),
+    );
     _setStage(Stage.report);
   }
 
@@ -300,14 +325,20 @@ class BeejuGame extends FlameGame with KeyboardEvents {
 
   void _update(double dt) {
     final rawDt = dt;
-    dt = math.min(dt, 1 / 20);
+    dt = math.min(dt, 1 / 12); // only clamp real hitches
     time += dt;
     stageTime += dt;
     frameTimes[_frameIdx++ % frameTimes.length] = rawDt;
-    if (devMode && _frameIdx % 300 == 0) {
-      debugPrint('perf fps=${fps.toStringAsFixed(1)} worst=${worstFrameMs.toStringAsFixed(1)}ms '
-          'particles=${particles.count} stage=${stage.name} phase=${session.phase} upd=${(_updUs / 300000).toStringAsFixed(2)} ms: ${world_.perfReport()}');
+    if (perfLog && _frameIdx % 300 == 0) {
+      final n = math.max(1, _ftCount);
+      debugPrint(
+        'perf fps=${fps.toStringAsFixed(1)} worst=${worstFrameMs.toStringAsFixed(1)}ms '
+        'build=${(_ftBuildUs / n / 1000).toStringAsFixed(2)} raster=${(_ftRasterUs / n / 1000).toStringAsFixed(2)} '
+        'rasterMax=${(_ftRasterMaxUs / 1000).toStringAsFixed(1)} '
+        'particles=${particles.count} stage=${stage.name} phase=${session.phase} upd=${(_updUs / 300000).toStringAsFixed(2)} ms: ${world_.perfReport()}',
+      );
       _updUs = 0;
+      _ftBuildUs = _ftRasterUs = _ftRasterMaxUs = _ftCount = 0;
     }
 
     cam.screen = Size(size.x, size.y);
@@ -344,7 +375,12 @@ class BeejuGame extends FlameGame with KeyboardEvents {
   }
 
   void _updateIntro(double dt) {
-    audio.setMusicMood(restoration: 0, boss: false, playing: false, title: stageTime > 9);
+    audio.setMusicMood(
+      restoration: 0,
+      boss: false,
+      playing: false,
+      title: stageTime > 9,
+    );
     audio.setLoop('amb_city', math.min(0.4, stageTime / 8));
     // heartbeat in the dark
     if (stageTime < 9) {
@@ -358,7 +394,13 @@ class BeejuGame extends FlameGame with KeyboardEvents {
     cam.targetZoom = 2.6 + stageTime * 0.02;
     cam.zoomSpeed = 0.8;
     if (stageTime > 2.9 && stageTime - dt <= 2.9) {
-      particles.burst(session.pos, BeejuPalette.goldenLife, n: 18, speed: 120, z: 4);
+      particles.burst(
+        session.pos,
+        BeejuPalette.goldenLife,
+        n: 18,
+        speed: 120,
+        z: 4,
+      );
       particles.dust(session.pos, n: 8);
       audio.play(Sfx.seedCrack, volume: 0.5);
     }
@@ -367,19 +409,35 @@ class BeejuGame extends FlameGame with KeyboardEvents {
   }
 
   void _updateTitle(double dt) {
-    audio.setMusicMood(restoration: 0, boss: false, playing: false, title: true);
+    audio.setMusicMood(
+      restoration: 0,
+      boss: false,
+      playing: false,
+      title: true,
+    );
     cam.target = _introFocus + const Offset(0, -20);
     cam.targetZoom = 2.2;
     _updateCommon(dt);
     // A connected phone, or holding Space, starts the awakening.
-    if (server.primary != null || _spaceHeld || (autopilot != null && stageTime > 1.5)) _setStage(Stage.awakening);
+    if (server.primary != null ||
+        _spaceHeld ||
+        (autopilot != null && stageTime > 1.5)) {
+      _setStage(Stage.awakening);
+    }
   }
 
   void _updateAwakening(double dt) {
-    audio.setMusicMood(restoration: 0, boss: false, playing: false, title: true);
+    audio.setMusicMood(
+      restoration: 0,
+      boss: false,
+      playing: false,
+      title: true,
+    );
     if (!_awakened) {
       final holding = _awakenHeld || _spaceHeld || autopilot != null;
-      awaken = holding ? math.min(1, awaken + dt / 3.2) : math.max(0, awaken - dt * 0.25);
+      awaken = holding
+          ? math.min(1, awaken + dt / 3.2)
+          : math.max(0, awaken - dt * 0.25);
       beeju.awaken = awaken * 0.95;
       // Accelerating heartbeat, synchronised to the phone.
       final bpm = 50 + awaken * 110;
@@ -388,7 +446,9 @@ class BeejuGame extends FlameGame with KeyboardEvents {
         _heartbeatT = 60 / bpm;
         audio.play(Sfx.heartbeat, volume: 0.4 + awaken * 0.6);
         _haptic(HapticPattern.heartbeat, intensity: 0.4 + awaken * 0.6);
-        if (awaken > 0.3) particles.dust(session.pos, n: 2, color: const Color(0xFF8A6A4A));
+        if (awaken > 0.3) {
+          particles.dust(session.pos, n: 2, color: const Color(0xFF8A6A4A));
+        }
       }
       if (holding && time % 0.1 < dt) {
         particles.emit(
@@ -414,7 +474,11 @@ class BeejuGame extends FlameGame with KeyboardEvents {
       if (stageTime > 2.0 && stageTime - dt <= 2.0) {
         beeju.play(BeejuState.wave);
         audio.play(Sfx.beejuHappy);
-        _showBanner('Shake. Plant. Protect.', 'Help Beeju bring Upwan Valley back to life', BannerTone.good);
+        _showBanner(
+          'Shake. Plant. Protect.',
+          'Help Beeju bring Upwan Valley back to life',
+          BannerTone.good,
+        );
       }
       if (stageTime > 4.2) _startRound();
     }
@@ -458,13 +522,23 @@ class BeejuGame extends FlameGame with KeyboardEvents {
     cam.targetZoom = zoom;
     cam.zoomSpeed = 2;
 
-    audio.setMusicMood(restoration: session.restoration, boss: session.phase == 4 && !session.bossDefeated, playing: true);
+    audio.setMusicMood(
+      restoration: session.restoration,
+      boss: session.phase == 4 && !session.bossDefeated,
+      playing: true,
+    );
     audio.setLoop('water_pour', session.pouring ? 0.7 : 0);
-    audio.setLoop('energy_charge', session.holdingHeart ? 0.35 + session.charge * 0.5 : 0);
+    audio.setLoop(
+      'energy_charge',
+      session.holdingHeart ? 0.35 + session.charge * 0.5 : 0,
+    );
 
     // Countdown ticks in the last 5 seconds of each phase.
     final left = session.phaseTimeLeft.ceil();
-    if (left <= 5 && left != _lastTick && session.state == SessionState.playing && left > 0) {
+    if (left <= 5 &&
+        left != _lastTick &&
+        session.state == SessionState.playing &&
+        left > 0) {
       _lastTick = left;
       if (session.phase < 4) audio.play(Sfx.countdownTick, volume: 0.5);
     }
@@ -482,7 +556,13 @@ class BeejuGame extends FlameGame with KeyboardEvents {
     if (stageTime < 3) {
       cam.target = session.pos + const Offset(0, -120);
       cam.targetZoom = 0.9;
-      if (time % 0.25 < dt) particles.leaves(session.pos + Offset(particles.r(-500, 500), particles.r(-200, 200)), n: 2, z: 200);
+      if (time % 0.25 < dt) {
+        particles.leaves(
+          session.pos + Offset(particles.r(-500, 500), particles.r(-200, 200)),
+          n: 2,
+          z: 200,
+        );
+      }
     } else {
       cam.zoomSpeed = 0.7;
       cam.target = session.pos + const Offset(0, -55);
@@ -515,15 +595,20 @@ class BeejuGame extends FlameGame with KeyboardEvents {
       beeju.health = session.health;
       beeju.carrying = session.carry != Carry.none;
       beeju.backpackWater = session.water;
-      pourVisual += ((session.pouring ? 1.0 : 0.0) - pourVisual) * math.min(1, dt * 8);
+      pourVisual +=
+          ((session.pouring ? 1.0 : 0.0) - pourVisual) * math.min(1, dt * 8);
       beeju.pour = pourVisual;
-      beeju.charge = session.state == SessionState.charging ? math.max(0.15, session.charge) : 0;
+      beeju.charge = session.state == SessionState.charging
+          ? math.max(0.15, session.charge)
+          : 0;
       final near = session.wasteNear(260);
       beeju.lookAt = near != null
           ? near.pos - session.pos
           : (session.phase == 4 ? WorldLayout.bossHome - session.pos : null);
       if (session.pourTarget != null) {
-        final t = session.plants.where((p) => p.id == session.pourTarget).firstOrNull;
+        final t = session.plants
+            .where((p) => p.id == session.pourTarget)
+            .firstOrNull;
         if (t != null) beeju.facingLeft = t.pos.dx < session.pos.dx;
       }
     }
@@ -537,25 +622,45 @@ class BeejuGame extends FlameGame with KeyboardEvents {
         _footstepT = 0.32;
         _footAlt = !_footAlt;
         audio.play(_footAlt ? Sfx.footstep1 : Sfx.footstep2, volume: 0.35);
-        particles.dust(session.pos + Offset(_footAlt ? -8 : 8, 0),
-            n: 2, color: Color.lerp(const Color(0xFFC9B89A), BeejuPalette.mint, session.restoration / 100)!);
+        particles.dust(
+          session.pos + Offset(_footAlt ? -8 : 8, 0),
+          n: 2,
+          color: Color.lerp(
+            const Color(0xFFC9B89A),
+            BeejuPalette.mint,
+            session.restoration / 100,
+          )!,
+        );
       }
     }
 
     // Trees
     for (final p in session.plants) {
-      final v = treeVis.putIfAbsent(p.id, () => TreeVisual(p.species, seed: p.id * 31));
+      final v = treeVis.putIfAbsent(
+        p.id,
+        () => TreeVisual(p.species, seed: p.id * 31),
+      );
       v.growth += (p.growth - v.growth) * math.min(1, dt * 6);
       v.health = p.alive ? p.health : 0.02;
       v.thirst = (1 - p.water / 0.6).clamp(0.0, 1.0);
       v.guard = p.guard;
       v.plastic = p.plastic;
       final healthy = p.alive && p.health > 0.8 && p.water > 0.5;
-      v.glow += ((healthy ? 0.6 : 0.0) + (session.state == SessionState.charging ? session.charge * 0.6 : 0) - v.glow) * math.min(1, dt * 2);
+      v.glow +=
+          ((healthy ? 0.6 : 0.0) +
+              (session.state == SessionState.charging
+                  ? session.charge * 0.6
+                  : 0) -
+              v.glow) *
+          math.min(1, dt * 2);
       final watering = session.pourTarget == p.id;
-      v.rootGlow += ((watering || finalWave >= 0 ? 1.0 : 0.0) - v.rootGlow) * math.min(1, dt * 3);
+      v.rootGlow +=
+          ((watering || finalWave >= 0 ? 1.0 : 0.0) - v.rootGlow) *
+          math.min(1, dt * 3);
       v.wet += ((watering ? 1.0 : p.water * 0.5) - v.wet) * math.min(1, dt * 2);
-      v.bloom += ((session.bossDefeated ? 1.0 : 0.0) - v.bloom) * math.min(1, dt * 0.8);
+      v.bloom +=
+          ((session.bossDefeated ? 1.0 : 0.0) - v.bloom) *
+          math.min(1, dt * 0.8);
       v.update(dt, wind: 0.3 + (session.phase == 4 ? 0.5 : 0));
     }
 
@@ -572,7 +677,13 @@ class BeejuGame extends FlameGame with KeyboardEvents {
       if (f.t >= 1) {
         flying.remove(f);
         binBounce[f.bin.index] = 1;
-        particles.burst(f.to, ItemArt.binColor(f.bin), n: 14, speed: 140, z: 10);
+        particles.burst(
+          f.to,
+          ItemArt.binColor(f.bin),
+          n: 14,
+          speed: 140,
+          z: 10,
+        );
         particles.burst(f.to, BeejuPalette.goldenLife, n: 6, speed: 90, z: 10);
       }
     }
@@ -588,15 +699,26 @@ class BeejuGame extends FlameGame with KeyboardEvents {
     }
     if (time % 1.7 < dt && ripples.length < 6) {
       final l = WorldLayout.lake;
-      ripples.add((Offset(l.left + l.width * (0.25 + particles.r(0, 0.5)), l.top + l.height * (0.3 + particles.r(0, 0.4))), 0));
+      ripples.add((
+        Offset(
+          l.left + l.width * (0.25 + particles.r(0, 0.5)),
+          l.top + l.height * (0.3 + particles.r(0, 0.4)),
+        ),
+        0,
+      ));
     }
     pumpT = math.max(0, pumpT - dt);
     pumpFlow = math.max(0, pumpFlow - dt * 0.8);
-    compostGlow += ((session.seedReady && session.phase >= 2 ? 1.0 : 0.0) - compostGlow) * math.min(1, dt * 3);
+    compostGlow +=
+        ((session.seedReady && session.phase >= 2 ? 1.0 : 0.0) - compostGlow) *
+        math.min(1, dt * 3);
 
     // Boss visuals
-    final bossOn = session.phase == 4 && stage == Stage.playing || bossDefeatAnim > 0;
-    dhuaan.rise += ((bossOn && !session.bossDefeated ? 1.0 : 0.0) - dhuaan.rise) * math.min(1, dt * 0.8);
+    final bossOn =
+        session.phase == 4 && stage == Stage.playing || bossDefeatAnim > 0;
+    dhuaan.rise +=
+        ((bossOn && !session.bossDefeated ? 1.0 : 0.0) - dhuaan.rise) *
+        math.min(1, dt * 0.8);
     dhuaan.hp = session.bossHp;
     dhuaan.lookAt = session.pos - WorldLayout.bossHome;
     dhuaan.attack = switch (session.telegraph) {
@@ -605,7 +727,9 @@ class BeejuGame extends FlameGame with KeyboardEvents {
       BossAttackKind.smokeWave => DhuaanAttack.smokeWave,
       null => DhuaanAttack.none,
     };
-    dhuaan.attackProgress = session.telegraph == null ? 0 : math.min(1, dhuaan.attackProgress + dt / 1.2);
+    dhuaan.attackProgress = session.telegraph == null
+        ? 0
+        : math.min(1, dhuaan.attackProgress + dt / 1.2);
     if (session.bossDefeated) {
       bossDefeatAnim = math.min(1, bossDefeatAnim + dt / 3);
       dhuaan.defeat = bossDefeatAnim;
@@ -660,7 +784,11 @@ class BeejuGame extends FlameGame with KeyboardEvents {
           _lastTick = -1;
           audio.play(Sfx.phaseStart);
           server.broadcast(PhaseMsg(index: phase, title: phaseTitle(phase)));
-          _showBanner(phaseTitle(phase), phaseSubtitle(phase), phase == 4 ? BannerTone.boss : BannerTone.info);
+          _showBanner(
+            phaseTitle(phase),
+            phaseSubtitle(phase),
+            phase == 4 ? BannerTone.boss : BannerTone.info,
+          );
           if (phase == 4 && !_bossArrived) {
             _bossArrived = true;
             audio.play(Sfx.bossArrival);
@@ -674,35 +802,88 @@ class BeejuGame extends FlameGame with KeyboardEvents {
           particles.dust(pos, n: 4);
           particles.burst(pos, BeejuPalette.warmCream, n: 6, speed: 80, z: 10);
           _haptic(HapticPattern.pickup);
-        case WasteSorted(:final kind, :final correct, :final correctBin, :final points, :final chosen):
+        case WasteSorted(
+          :final kind,
+          :final correct,
+          :final correctBin,
+          :final points,
+          :final chosen,
+        ):
           if (correct) {
             final to = WorldLayout.station + _binOpening(chosen);
-            flying.add(FlyingItem(kind, session.pos + beeju.handAnchor, to, chosen));
+            flying.add(
+              FlyingItem(kind, session.pos + beeju.handAnchor, to, chosen),
+            );
             beeju.play(BeejuState.throwItem);
             audio.play(Sfx.sortCorrect);
-            texts.add('+$points', session.pos + const Offset(0, -130), BeejuPalette.goldenLife);
+            texts.add(
+              '+$points',
+              session.pos + const Offset(0, -130),
+              BeejuPalette.goldenLife,
+            );
             _haptic(HapticPattern.correct);
-            server.sendPrimary(FeedbackMsg(kind: FeedbackKind.correct, text: '${correctBin.label}!', bin: correctBin));
+            server.sendPrimary(
+              FeedbackMsg(
+                kind: FeedbackKind.correct,
+                text: '${correctBin.label}!',
+                bin: correctBin,
+              ),
+            );
             hitPause = 0.05;
-            if (session.stats.correct == 1 || session.stats.correct % 4 == 0) _narrate('sorted');
+            if (session.stats.correct == 1 || session.stats.correct % 4 == 0) {
+              _narrate('sorted');
+            }
           } else {
             beeju.play(BeejuState.sneeze);
             audio.play(Sfx.sortWrong);
             binHighlight = correctBin;
             _binHighlightT = 2.4;
             binBounce[correctBin.index] = 0.6;
-            if (points != 0) texts.add('$points', session.pos + const Offset(0, -130), BeejuPalette.dangerCoral, size: 24);
-            texts.add('Try ${correctBin.label}', session.pos + const Offset(0, -165), BeejuPalette.warmCream, size: 22, life: 1.8);
+            if (points != 0) {
+              texts.add(
+                '$points',
+                session.pos + const Offset(0, -130),
+                BeejuPalette.dangerCoral,
+                size: 24,
+              );
+            }
+            texts.add(
+              'Try ${correctBin.label}',
+              session.pos + const Offset(0, -165),
+              BeejuPalette.warmCream,
+              size: 22,
+              life: 1.8,
+            );
             _haptic(HapticPattern.wrong);
-            server.sendPrimary(FeedbackMsg(kind: FeedbackKind.wrong, text: 'Not quite — try ${correctBin.label}', bin: correctBin));
+            server.sendPrimary(
+              FeedbackMsg(
+                kind: FeedbackKind.wrong,
+                text: 'Not quite — try ${correctBin.label}',
+                bin: correctBin,
+              ),
+            );
           }
         case ComboReached(:final count, :final points):
           audio.play(Sfx.combo);
           beeju.play(BeejuState.celebrate);
-          texts.add('COMBO x$count  +$points', session.pos + const Offset(0, -200), BeejuPalette.leafGreen, size: 34, life: 1.8);
-          particles.burst(session.pos + const Offset(0, -60), BeejuPalette.leafGreen, n: 30, speed: 260, z: 60);
+          texts.add(
+            'COMBO x$count  +$points',
+            session.pos + const Offset(0, -200),
+            BeejuPalette.leafGreen,
+            size: 34,
+            life: 1.8,
+          );
+          particles.burst(
+            session.pos + const Offset(0, -60),
+            BeejuPalette.leafGreen,
+            n: 30,
+            speed: 260,
+            z: 60,
+          );
           _showBanner('Combo x$count!', 'Five right in a row', BannerTone.good);
-          server.sendPrimary(FeedbackMsg(kind: FeedbackKind.combo, text: 'Combo x$count!'));
+          server.sendPrimary(
+            FeedbackMsg(kind: FeedbackKind.combo, text: 'Combo x$count!'),
+          );
           _haptic(HapticPattern.special);
         case WaterFilled(:final atPump):
           audio.play(Sfx.waterFill);
@@ -712,76 +893,191 @@ class BeejuGame extends FlameGame with KeyboardEvents {
           } else {
             ripples.add((session.pos + const Offset(0, 40), 0));
           }
-          particles.splash(atPump ? WorldLayout.handPump + const Offset(20, 0) : session.pos + const Offset(0, 20), n: 14);
-          texts.add('Water!', session.pos + const Offset(0, -130), BeejuPalette.waterBlue, size: 26);
+          particles.splash(
+            atPump
+                ? WorldLayout.handPump + const Offset(20, 0)
+                : session.pos + const Offset(0, 20),
+            n: 14,
+          );
+          texts.add(
+            'Water!',
+            session.pos + const Offset(0, -130),
+            BeejuPalette.waterBlue,
+            size: 26,
+          );
           _haptic(HapticPattern.pickup);
-          server.sendPrimary(const FeedbackMsg(kind: FeedbackKind.info, text: 'Coconut full!'));
+          server.sendPrimary(
+            const FeedbackMsg(kind: FeedbackKind.info, text: 'Coconut full!'),
+          );
         case WaterEmpty():
           _haptic(HapticPattern.waterEmpty);
-          server.sendPrimary(const FeedbackMsg(kind: FeedbackKind.waterEmpty, text: 'Out of water — refill at the pump'));
-          texts.add('Empty!', session.pos + const Offset(0, -130), BeejuPalette.warmCream, size: 22);
+          server.sendPrimary(
+            const FeedbackMsg(
+              kind: FeedbackKind.waterEmpty,
+              text: 'Out of water — refill at the pump',
+            ),
+          );
+          texts.add(
+            'Empty!',
+            session.pos + const Offset(0, -130),
+            BeejuPalette.warmCream,
+            size: 22,
+          );
         case SeedTaken():
           audio.play(Sfx.pickup);
-          particles.burst(WorldLayout.compost + const Offset(0, -40), BeejuPalette.goldenLife, n: 12);
+          particles.burst(
+            WorldLayout.compost + const Offset(0, -40),
+            BeejuPalette.goldenLife,
+            n: 12,
+          );
           _haptic(HapticPattern.pickup);
         case SeedPlanted(:final pos, :final points):
           beeju.play(BeejuState.plant);
           audio.play(Sfx.plant);
-          particles.burst(pos, BeejuPalette.goldenLife, n: 24, speed: 170, z: 8);
+          particles.burst(
+            pos,
+            BeejuPalette.goldenLife,
+            n: 24,
+            speed: 170,
+            z: 8,
+          );
           particles.dust(pos, n: 8, color: const Color(0xFF7A5434));
-          texts.add('+$points', pos + const Offset(0, -80), BeejuPalette.goldenLife);
+          texts.add(
+            '+$points',
+            pos + const Offset(0, -80),
+            BeejuPalette.goldenLife,
+          );
           cam.impulse(2);
           _haptic(HapticPattern.plant);
-          server.sendPrimary(const FeedbackMsg(kind: FeedbackKind.planted, text: 'Planted!'));
+          server.sendPrimary(
+            const FeedbackMsg(kind: FeedbackKind.planted, text: 'Planted!'),
+          );
           _narrate('planted');
         case PlantWatered(:final pos, :final points):
           audio.play(Sfx.treeGrow);
           beeju.play(BeejuState.celebrate);
           particles.leaves(pos, n: 14, z: 80);
-          particles.burst(pos + const Offset(0, -60), BeejuPalette.leafGreen, n: 18, speed: 150, z: 60);
-          texts.add('+$points', pos + const Offset(0, -150), BeejuPalette.waterBlue);
+          particles.burst(
+            pos + const Offset(0, -60),
+            BeejuPalette.leafGreen,
+            n: 18,
+            speed: 150,
+            z: 60,
+          );
+          texts.add(
+            '+$points',
+            pos + const Offset(0, -150),
+            BeejuPalette.waterBlue,
+          );
           cam.impulse(1.5);
           _haptic(HapticPattern.growth);
-          server.sendPrimary(const FeedbackMsg(kind: FeedbackKind.watered, text: 'It\'s growing!'));
+          server.sendPrimary(
+            const FeedbackMsg(
+              kind: FeedbackKind.watered,
+              text: 'It\'s growing!',
+            ),
+          );
           _narrate('watered');
         case TreeStageReached(:final stage, :final pos):
           if (stage >= 2) particles.leaves(pos, n: 6, z: 40 + stage * 40.0);
-          server.sendPrimary(FeedbackMsg(kind: FeedbackKind.grown, text: treeStageNames[stage]));
+          server.sendPrimary(
+            FeedbackMsg(kind: FeedbackKind.grown, text: treeStageNames[stage]),
+          );
         case TreeRescued(:final pos, :final points):
           audio.play(Sfx.rescue);
           beeju.play(BeejuState.celebrate);
-          texts.add('Rescued! +$points', pos + const Offset(0, -200), BeejuPalette.goldenLife, size: 32, life: 1.8);
-          particles.burst(pos + const Offset(0, -100), BeejuPalette.goldenLife, n: 30, speed: 220, z: 100);
-          _showBanner('Old friend rescued', 'Caring for existing trees matters most', BannerTone.good);
+          texts.add(
+            'Rescued! +$points',
+            pos + const Offset(0, -200),
+            BeejuPalette.goldenLife,
+            size: 32,
+            life: 1.8,
+          );
+          particles.burst(
+            pos + const Offset(0, -100),
+            BeejuPalette.goldenLife,
+            n: 30,
+            speed: 220,
+            z: 100,
+          );
+          _showBanner(
+            'Old friend rescued',
+            'Caring for existing trees matters most',
+            BannerTone.good,
+          );
           _haptic(HapticPattern.growth);
-          server.sendPrimary(const FeedbackMsg(kind: FeedbackKind.rescued, text: 'You saved an old tree!'));
+          server.sendPrimary(
+            const FeedbackMsg(
+              kind: FeedbackKind.rescued,
+              text: 'You saved an old tree!',
+            ),
+          );
           _narrate('rescued');
         case GuardRepaired(:final pos, :final points):
           audio.play(Sfx.repair);
           beeju.play(BeejuState.plant);
-          texts.add('Repaired +$points', pos + const Offset(0, -120), BeejuPalette.warmCream, size: 26);
-          particles.burst(pos + const Offset(0, -30), const Color(0xFFDDE3E8), n: 14, speed: 160, z: 30);
+          texts.add(
+            'Repaired +$points',
+            pos + const Offset(0, -120),
+            BeejuPalette.warmCream,
+            size: 26,
+          );
+          particles.burst(
+            pos + const Offset(0, -30),
+            const Color(0xFFDDE3E8),
+            n: 14,
+            speed: 160,
+            z: 30,
+          );
           _haptic(HapticPattern.correct);
-          server.sendPrimary(const FeedbackMsg(kind: FeedbackKind.repaired, text: 'Guard fixed!'));
+          server.sendPrimary(
+            const FeedbackMsg(
+              kind: FeedbackKind.repaired,
+              text: 'Guard fixed!',
+            ),
+          );
         case PlasticCleared(:final pos, :final points):
           audio.play(Sfx.pickup);
-          texts.add('+$points', pos + const Offset(0, -110), BeejuPalette.warmCream, size: 24);
+          texts.add(
+            '+$points',
+            pos + const Offset(0, -110),
+            BeejuPalette.warmCream,
+            size: 24,
+          );
           particles.dust(pos, n: 6);
         case HazardStarted(:final kind):
           switch (kind) {
             case HazardKind.heatWave:
-              _showBanner('Heat wave!', 'Thirsty trees dry out fast', BannerTone.warn);
+              _showBanner(
+                'Heat wave!',
+                'Thirsty trees dry out fast',
+                BannerTone.warn,
+              );
             case HazardKind.guardBroken:
               audio.play(Sfx.repair, volume: 0.5);
-              _showBanner('A tree guard broke', 'Repair it before the tree gets hurt', BannerTone.warn);
+              _showBanner(
+                'A tree guard broke',
+                'Repair it before the tree gets hurt',
+                BannerTone.warn,
+              );
             case HazardKind.plastic:
-              _showBanner('Plastic around the roots', 'Clear it and sort it', BannerTone.warn);
+              _showBanner(
+                'Plastic around the roots',
+                'Clear it and sort it',
+                BannerTone.warn,
+              );
           }
           _haptic(HapticPattern.select);
         case TreeLost(:final pos):
           particles.leaves(pos, n: 10, z: 60);
           particles.smoke(pos, n: 4, color: const Color(0x887C7684));
-          texts.add('A tree was lost', pos + const Offset(0, -120), BeejuPalette.dangerCoral, size: 22, life: 2);
+          texts.add(
+            'A tree was lost',
+            pos + const Offset(0, -120),
+            BeejuPalette.dangerCoral,
+            size: 22,
+            life: 2,
+          );
         case BeejuHurt():
           beeju.play(BeejuState.hurt);
           audio.play(Sfx.beejuHurt);
@@ -789,7 +1085,9 @@ class BeejuGame extends FlameGame with KeyboardEvents {
           hitPause = 0.08;
           particles.smoke(session.pos + const Offset(0, -40), n: 6, size: 14);
           _haptic(HapticPattern.damage);
-          server.sendPrimary(const FeedbackMsg(kind: FeedbackKind.hurt, text: 'Ouch!'));
+          server.sendPrimary(
+            const FeedbackMsg(kind: FeedbackKind.hurt, text: 'Ouch!'),
+          );
         case ShieldRaised():
           audio.play(Sfx.shield);
           _haptic(HapticPattern.special);
@@ -798,7 +1096,12 @@ class BeejuGame extends FlameGame with KeyboardEvents {
           dhuaan.attackProgress = 0;
           _haptic(HapticPattern.bossStep, intensity: 0.6);
           if (kind == BossAttackKind.smokeWave) {
-            server.sendPrimary(const FeedbackMsg(kind: FeedbackKind.info, text: 'Smoke wave — Shield!'));
+            server.sendPrimary(
+              const FeedbackMsg(
+                kind: FeedbackKind.info,
+                text: 'Smoke wave — Shield!',
+              ),
+            );
           }
         case AttackImpact(:final kind, :final pos):
           cam.impulse(kind == BossAttackKind.smokeWave ? 4 : 5);
@@ -808,21 +1111,38 @@ class BeejuGame extends FlameGame with KeyboardEvents {
           audio.play(Sfx.splash);
           audio.play(Sfx.bossHit);
           particles.splash(pos, n: 24);
-          particles.burst(pos + const Offset(0, -60), BeejuPalette.waterBlue, n: 20, speed: 220, z: 60);
-          texts.add('Burst! +$points', pos + const Offset(0, -150), BeejuPalette.waterBlue, size: 28);
+          particles.burst(
+            pos + const Offset(0, -60),
+            BeejuPalette.waterBlue,
+            n: 20,
+            speed: 220,
+            z: 60,
+          );
+          texts.add(
+            'Burst! +$points',
+            pos + const Offset(0, -150),
+            BeejuPalette.waterBlue,
+            size: 28,
+          );
           dhuaan.hit();
           _haptic(HapticPattern.special);
         case BossDamaged():
           dhuaan.hit();
           audio.play(Sfx.bossHit, volume: 0.6);
         case ChargeAvailable():
-          _showBanner('Hold the heart!', 'Every tree you saved lends its strength', BannerTone.good);
+          _showBanner(
+            'Hold the heart!',
+            'Every tree you saved lends its strength',
+            BannerTone.good,
+          );
           audio.play(Sfx.phaseStart);
           _haptic(HapticPattern.charging);
         case ChargeFull():
           _haptic(HapticPattern.charging);
           audio.play(Sfx.beejuChirp);
-          server.sendPrimary(const ModeMsg(mode: ControllerMode.charge, prompt: 'Release!'));
+          server.sendPrimary(
+            const ModeMsg(mode: ControllerMode.charge, prompt: 'Release!'),
+          );
           _sentModeKey = 'charge:Release!';
         case FinalReleased():
           finalWave = 0;
@@ -833,11 +1153,22 @@ class BeejuGame extends FlameGame with KeyboardEvents {
           beeju.play(BeejuState.celebrate);
         case BossDefeated(:final points):
           audio.play(Sfx.bossDefeat);
-          texts.add('Dhuaan defeated! +$points', session.pos + const Offset(0, -220), BeejuPalette.goldenLife, size: 36, life: 2.5);
+          texts.add(
+            'Dhuaan defeated! +$points',
+            session.pos + const Offset(0, -220),
+            BeejuPalette.goldenLife,
+            size: 36,
+            life: 2.5,
+          );
           for (var i = 0; i < 6; i++) {
-            particles.burst(WorldLayout.bossHome + Offset(particles.r(-200, 200), particles.r(-80, 80)),
-                i.isEven ? BeejuPalette.goldenLife : BeejuPalette.leafGreen,
-                n: 20, speed: 260, z: 0);
+            particles.burst(
+              WorldLayout.bossHome +
+                  Offset(particles.r(-200, 200), particles.r(-80, 80)),
+              i.isEven ? BeejuPalette.goldenLife : BeejuPalette.leafGreen,
+              n: 20,
+              speed: 260,
+              z: 0,
+            );
           }
         case RoundWon():
           beeju.play(BeejuState.victoryDance);
@@ -864,16 +1195,20 @@ class BeejuGame extends FlameGame with KeyboardEvents {
   void _narrate(String moment) {
     if (time - _lastNarration < 7) return;
     _lastNarration = time;
-    narrator.react(moment, {
-      'score': session.score,
-      'phase': session.phase,
-      'restoration': session.restoration.round(),
-      'treesPlanted': session.stats.seedsPlanted,
-    }, (line) {
-      speech = line;
-      speechT = 3.2;
-      audio.play(Sfx.beejuChirp, volume: 0.6);
-    });
+    narrator.react(
+      moment,
+      {
+        'score': session.score,
+        'phase': session.phase,
+        'restoration': session.restoration.round(),
+        'treesPlanted': session.stats.seedsPlanted,
+      },
+      (line) {
+        speech = line;
+        speechT = 3.2;
+        audio.play(Sfx.beejuChirp, volume: 0.6);
+      },
+    );
   }
 
   void _showBanner(String title, String subtitle, BannerTone tone) {
@@ -881,27 +1216,30 @@ class BeejuGame extends FlameGame with KeyboardEvents {
   }
 
   static String phaseTitle(int p) => switch (p) {
-        1 => 'Clean the City',
-        2 => 'Give Life',
-        3 => 'Protect What You Plant',
-        4 => 'Defeat Dhuaan',
-        _ => '',
-      };
+    1 => 'Clean the City',
+    2 => 'Give Life',
+    3 => 'Protect What You Plant',
+    4 => 'Defeat Dhuaan',
+    _ => '',
+  };
 
   static String phaseSubtitle(int p) => switch (p) {
-        1 => 'Pick up waste and sort it right',
-        2 => 'Take seeds from the compost, plant and water them',
-        3 => 'Thirsty trees, broken guards, plastic at the roots',
-        4 => 'The smoke monster rises. Shield, burst, and hold on',
-        _ => '',
-      };
+    1 => 'Pick up waste and sort it right',
+    2 => 'Take seeds from the compost, plant and water them',
+    3 => 'Thirsty trees, broken guards, plastic at the roots',
+    4 => 'The smoke monster rises. Shield, burst, and hold on',
+    _ => '',
+  };
 
   // ======================================================================
   // Input: keyboard
   // ======================================================================
 
   @override
-  KeyEventResult onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
+  KeyEventResult onKeyEvent(
+    KeyEvent event,
+    Set<LogicalKeyboardKey> keysPressed,
+  ) {
     _keys
       ..clear()
       ..addAll(keysPressed);
@@ -929,42 +1267,69 @@ class BeejuGame extends FlameGame with KeyboardEvents {
         skip();
       }
     }
-    if (k == LogicalKeyboardKey.escape && stage == Stage.playing) userPaused = !userPaused;
-    if (k == LogicalKeyboardKey.keyR && (stage == Stage.playing || stage == Stage.report || stage == Stage.gameOver)) restart();
+    if (k == LogicalKeyboardKey.escape && stage == Stage.playing) {
+      userPaused = !userPaused;
+    }
+    if (k == LogicalKeyboardKey.keyR &&
+        (stage == Stage.playing ||
+            stage == Stage.report ||
+            stage == Stage.gameOver)) {
+      restart();
+    }
     if (k == LogicalKeyboardKey.keyN && stage == Stage.report) newPlayer();
-    if (k == LogicalKeyboardKey.keyF) unawaited(WindowService.toggleFullScreen());
+    if (k == LogicalKeyboardKey.keyF) {
+      unawaited(WindowService.toggleFullScreen());
+    }
     if (k == LogicalKeyboardKey.keyM) audio.toggleMute();
     if (k == LogicalKeyboardKey.keyL) {
       final langs = NarratorLanguage.values;
       narrator.language = langs[(narrator.language.index + 1) % langs.length];
     }
-    if (k == LogicalKeyboardKey.keyG && (stage == Stage.title || stage == Stage.intro)) {
+    if (k == LogicalKeyboardKey.keyG &&
+        (stage == Stage.title || stage == Stage.intro)) {
       demoMode = !demoMode;
       session = _newSession();
       _resetVisuals();
     }
     if (k == LogicalKeyboardKey.keyV) reducedMotion = !reducedMotion;
-    if (k == LogicalKeyboardKey.shiftLeft || k == LogicalKeyboardKey.shiftRight) session.pressPower();
+    if (k == LogicalKeyboardKey.shiftLeft || k == LogicalKeyboardKey.shiftRight) {
+      session.pressPower();
+    }
     if (k == LogicalKeyboardKey.keyP) session.shake();
-    const sortKeys = [LogicalKeyboardKey.digit1, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit4];
+    const sortKeys = [
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+      LogicalKeyboardKey.digit4,
+    ];
     final si = sortKeys.indexOf(k);
-    if (si >= 0 && session.carriedWasteId != null) session.sort(session.carriedWasteId!, WasteBin.values[si]);
+    if (si >= 0 && session.carriedWasteId != null) {
+      session.sort(session.carriedWasteId!, WasteBin.values[si]);
+    }
 
     if (devMode) _devKey(k);
     return KeyEventResult.handled;
   }
 
   void _devKey(LogicalKeyboardKey k) {
-    if (k == LogicalKeyboardKey.f1) devPanel.value = devPanel.value == 'character' ? null : 'character';
-    if (k == LogicalKeyboardKey.f2) devPanel.value = devPanel.value == 'network' ? null : 'network';
-    if (k == LogicalKeyboardKey.f3) devPanel.value = devPanel.value == 'perf' ? null : 'perf';
+    if (k == LogicalKeyboardKey.f1) {
+      devPanel.value = devPanel.value == 'character' ? null : 'character';
+    }
+    if (k == LogicalKeyboardKey.f2) {
+      devPanel.value = devPanel.value == 'network' ? null : 'network';
+    }
+    if (k == LogicalKeyboardKey.f3) {
+      devPanel.value = devPanel.value == 'perf' ? null : 'perf';
+    }
     if (k == LogicalKeyboardKey.f4) session.debugSpawnWaste();
     if (k == LogicalKeyboardKey.f5) session.debugPlant();
     if (k == LogicalKeyboardKey.f6) session.skipPhase();
     if (k == LogicalKeyboardKey.f7) session.debugBoss();
     if (k == LogicalKeyboardKey.f8) session.debugVictory();
     if (k == LogicalKeyboardKey.f9) newPlayer();
-    if (k == LogicalKeyboardKey.f11) autopilot = autopilot == null ? Autopilot() : null;
+    if (k == LogicalKeyboardKey.f11) {
+      autopilot = autopilot == null ? Autopilot() : null;
+    }
     if (k == LogicalKeyboardKey.f10) {
       demoMode = true;
       restart();
@@ -992,7 +1357,8 @@ class BeejuGame extends FlameGame with KeyboardEvents {
         final mode = session.controllerMode;
         if (mode == ControllerMode.plant) {
           session.shake();
-        } else if (mode == ControllerMode.pour && session.contextAction == ActionKind.none) {
+        } else if (mode == ControllerMode.pour &&
+            session.contextAction == ActionKind.none) {
           // Space held pours (handled in _applyKeyboard).
         } else {
           session.pressAction();
@@ -1007,13 +1373,31 @@ class BeejuGame extends FlameGame with KeyboardEvents {
 
   void _applyKeyboard() {
     var x = 0.0, y = 0.0;
-    if (_keys.contains(LogicalKeyboardKey.keyA) || _keys.contains(LogicalKeyboardKey.arrowLeft)) x -= 1;
-    if (_keys.contains(LogicalKeyboardKey.keyD) || _keys.contains(LogicalKeyboardKey.arrowRight)) x += 1;
-    if (_keys.contains(LogicalKeyboardKey.keyW) || _keys.contains(LogicalKeyboardKey.arrowUp)) y -= 1;
-    if (_keys.contains(LogicalKeyboardKey.keyS) || _keys.contains(LogicalKeyboardKey.arrowDown)) y += 1;
+    if (_keys.contains(LogicalKeyboardKey.keyA) ||
+        _keys.contains(LogicalKeyboardKey.arrowLeft)) {
+      x -= 1;
+    }
+    if (_keys.contains(LogicalKeyboardKey.keyD) ||
+        _keys.contains(LogicalKeyboardKey.arrowRight)) {
+      x += 1;
+    }
+    if (_keys.contains(LogicalKeyboardKey.keyW) ||
+        _keys.contains(LogicalKeyboardKey.arrowUp)) {
+      y -= 1;
+    }
+    if (_keys.contains(LogicalKeyboardKey.keyS) ||
+        _keys.contains(LogicalKeyboardKey.arrowDown)) {
+      y += 1;
+    }
     if (x != 0 || y != 0) session.setMove(x, y);
-    if (_spaceHeld && session.controllerMode == ControllerMode.pour) session.setPour(1);
-    if (_spaceHeld && session.state == SessionState.charging && !session.holdingHeart) session.holdHeart(true);
+    if (_spaceHeld && session.controllerMode == ControllerMode.pour) {
+      session.setPour(1);
+    }
+    if (_spaceHeld &&
+        session.state == SessionState.charging &&
+        !session.holdingHeart) {
+      session.holdHeart(true);
+    }
   }
 
   // ======================================================================
@@ -1025,7 +1409,12 @@ class BeejuGame extends FlameGame with KeyboardEvents {
     _sentModeKey = '';
     _sentState = null;
     if (c.slot != 0) {
-      c.send(const ModeMsg(mode: ControllerMode.lobby, prompt: 'Cheer Beeju on! (multiplayer coming soon)'));
+      c.send(
+        const ModeMsg(
+          mode: ControllerMode.lobby,
+          prompt: 'Cheer Beeju on! (multiplayer coming soon)',
+        ),
+      );
       return;
     }
     playerName = c.name;
@@ -1054,7 +1443,8 @@ class BeejuGame extends FlameGame with KeyboardEvents {
       case ActionMsg(:final action):
         switch (action) {
           case ControllerAction.primary:
-            if (stage == Stage.playing && session.state != SessionState.charging) {
+            if (stage == Stage.playing &&
+                session.state != SessionState.charging) {
               if (controllerLost || userPaused) {
                 controllerLost = false;
                 userPaused = false;
@@ -1111,12 +1501,21 @@ class BeejuGame extends FlameGame with KeyboardEvents {
     ModeMsg mode;
     switch (stage) {
       case Stage.intro:
-        mode = const ModeMsg(mode: ControllerMode.lobby, prompt: 'Look at the big screen');
+        mode = const ModeMsg(
+          mode: ControllerMode.lobby,
+          prompt: 'Look at the big screen',
+        );
       case Stage.title:
       case Stage.awakening:
         mode = _awakened
-            ? const ModeMsg(mode: ControllerMode.lobby, prompt: 'Beeju is awake!')
-            : const ModeMsg(mode: ControllerMode.awaken, prompt: 'Hold to give life');
+            ? const ModeMsg(
+                mode: ControllerMode.lobby,
+                prompt: 'Beeju is awake!',
+              )
+            : const ModeMsg(
+                mode: ControllerMode.awaken,
+                prompt: 'Hold to give life',
+              );
       case Stage.playing:
         if (controllerLost || userPaused) {
           mode = const ModeMsg(mode: ControllerMode.paused, prompt: 'Paused');
@@ -1124,21 +1523,41 @@ class BeejuGame extends FlameGame with KeyboardEvents {
           final m = session.controllerMode;
           final w = session.carriedWaste;
           mode = switch (m) {
-            ControllerMode.sort => ModeMsg(mode: m, prompt: 'Where does it go?', itemId: w?.id, itemKind: w?.kind),
-            ControllerMode.plant => const ModeMsg(mode: ControllerMode.plant, prompt: 'Shake gently to plant'),
-            ControllerMode.pour => const ModeMsg(mode: ControllerMode.pour, prompt: 'Tilt to pour'),
-            ControllerMode.charge => ModeMsg(mode: m, prompt: session.charge >= 1 ? 'Release!' : 'Hold the heart'),
+            ControllerMode.sort => ModeMsg(
+              mode: m,
+              prompt: 'Where does it go?',
+              itemId: w?.id,
+              itemKind: w?.kind,
+            ),
+            ControllerMode.plant => const ModeMsg(
+              mode: ControllerMode.plant,
+              prompt: 'Shake gently to plant',
+            ),
+            ControllerMode.pour => const ModeMsg(
+              mode: ControllerMode.pour,
+              prompt: 'Tilt to pour',
+            ),
+            ControllerMode.charge => ModeMsg(
+              mode: m,
+              prompt: session.charge >= 1 ? 'Release!' : 'Hold the heart',
+            ),
             _ => ModeMsg(mode: m),
           };
         }
       case Stage.ending:
         mode = seedSent
-            ? const ModeMsg(mode: ControllerMode.seedGift, prompt: 'Will you save yours?')
+            ? const ModeMsg(
+                mode: ControllerMode.seedGift,
+                prompt: 'Will you save yours?',
+              )
             : const ModeMsg(mode: ControllerMode.lobby, prompt: '');
       case Stage.report:
         mode = const ModeMsg(mode: ControllerMode.report);
       case Stage.gameOver:
-        mode = const ModeMsg(mode: ControllerMode.gameOver, prompt: 'Beeju curled into a seed');
+        mode = const ModeMsg(
+          mode: ControllerMode.gameOver,
+          prompt: 'Beeju curled into a seed',
+        );
     }
     final key = '${mode.mode.name}:${mode.prompt}:${mode.itemId}';
     if (key != _sentModeKey) {
@@ -1158,7 +1577,9 @@ class BeejuGame extends FlameGame with KeyboardEvents {
         health: session.health,
         water: session.water,
         restoration: session.restoration,
-        action: stage == Stage.playing ? session.contextAction : ActionKind.none,
+        action: stage == Stage.playing
+            ? session.contextAction
+            : ActionKind.none,
         carry: session.carry,
         charge: stage == Stage.awakening ? awaken : session.charge,
         pouring: session.pouring,
@@ -1169,7 +1590,9 @@ class BeejuGame extends FlameGame with KeyboardEvents {
       }
     }
     // Gentle water-flow haptics while pouring.
-    if (session.pouring && time % 0.35 < dt) _haptic(HapticPattern.waterFlow, intensity: 0.5);
+    if (session.pouring && time % 0.35 < dt) {
+      _haptic(HapticPattern.waterFlow, intensity: 0.5);
+    }
   }
 
   ControllerMode? get sentMode => _sentMode;
@@ -1212,7 +1635,9 @@ class BeejuGame extends FlameGame with KeyboardEvents {
         hintKey = 'Space';
       } else if (session.carry == Carry.seed) {
         hint = 'Find an empty soil bed';
-      } else if (session.phase == 2 && session.water <= 0 && session.plants.any((p) => p.alive && p.water < 0.5)) {
+      } else if (session.phase == 2 &&
+          session.water <= 0 &&
+          session.plants.any((p) => p.alive && p.water < 0.5)) {
         hint = 'Fill your coconut at the pump or lake';
       }
     }
@@ -1248,7 +1673,9 @@ class BeejuGame extends FlameGame with KeyboardEvents {
       serverError: server.error,
       introLine: introLine,
       introLineAlpha: introAlpha,
-      logoReveal: stage == Stage.intro ? ((stageTime - 8.6) / 2.4).clamp(0.0, 1.0) : 1,
+      logoReveal: stage == Stage.intro
+          ? ((stageTime - 8.6) / 2.4).clamp(0.0, 1.0)
+          : 1,
       endingLine: endLine,
       endingAlpha: endAlpha,
       narratorOnline: narrator.online,
@@ -1266,13 +1693,18 @@ class BeejuGame extends FlameGame with KeyboardEvents {
       return math.min(1, math.min((t - a) / 0.9, (b - t) / 0.9));
     }
 
-    if (stageTime < 6.2) return ('Mumbai has forgotten how to breathe.', fade(3.2, 6.2));
+    if (stageTime < 6.2) {
+      return ('Mumbai has forgotten how to breathe.', fade(3.2, 6.2));
+    }
     return ('One seed remembers.', fade(6.4, 8.8));
   }
 
   (String, double) _endingText() {
     if (stage != Stage.ending || seedFlight < 1) return ('', 0);
-    return ('You saved my world.', ((stageTime - 7.2) / 1.2).clamp(0.0, 1.0).toDouble());
+    return (
+      'You saved my world.',
+      ((stageTime - 7.2) / 1.2).clamp(0.0, 1.0).toDouble(),
+    );
   }
 
   double get fps {
@@ -1281,10 +1713,12 @@ class BeejuGame extends FlameGame with KeyboardEvents {
     return 1 / (valid.reduce((a, b) => a + b) / valid.length);
   }
 
-  double get worstFrameMs => frameTimes.fold<double>(0, (a, b) => math.max(a, b)) * 1000;
+  double get worstFrameMs =>
+      frameTimes.fold<double>(0, (a, b) => math.max(a, b)) * 1000;
 
   @override
   void onRemove() {
+    if (perfLog) SchedulerBinding.instance.removeTimingsCallback(_onTimings);
     unawaited(server.stop());
     unawaited(audio.dispose());
     narrator.dispose();

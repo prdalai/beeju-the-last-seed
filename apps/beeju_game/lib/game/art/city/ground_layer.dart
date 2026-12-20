@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
@@ -607,18 +608,14 @@ class GroundLayer {
     return out;
   }
 
+  static final List<(_Blob, double)> _vis = [];
   static final Paint _halo = Paint()..color = const Color(0x1E5A3A22);
   static final Paint _shadowP = Paint();
 
   // ------------------------------------------------------------- painting
   static void paint(Canvas canvas, Rect view, double r, double t) {
-    _dryBase ??= _buildBase(lush: false);
-    _lushBase ??= _buildBase(lush: true);
-    _dryTiles ??= _buildTiles(lush: false);
-    _lushTiles ??= _buildTiles(lush: true);
-    _road ??= _buildRoad();
-    _paths ??= _buildPaths();
-    final blobs = _blobs ??= _buildBlobs();
+    warmUp();
+    final blobs = _blobs!;
 
     final cull = view.inflate(60);
     // Road + footpaths.
@@ -626,9 +623,11 @@ class GroundLayer {
 
     final parkVisible = cull.bottom > parkTop;
     if (parkVisible) {
+      _frame++;
+      _made = 0;
+      final level = _levelFor(pixelsPerUnit);
       if (r < 0.995) {
-        canvas.drawPicture(_dryBase!);
-        drawChunks(canvas, _dryTiles!, cull);
+        _drawTiles(canvas, cull, false, level);
         // Moisture darkens the soil a little as the city heals.
         if (r > 0.01) {
           canvas.drawRect(
@@ -648,12 +647,12 @@ class GroundLayer {
       }
       if (r > 0.005) {
         if (r >= 0.995) {
-          canvas.drawPicture(_lushBase!);
-          drawChunks(canvas, _lushTiles!, cull);
+          _drawTiles(canvas, cull, true, level);
         } else {
           const maxR = 150 * 0.8;
           final clip = Path();
           final halo = Path();
+          _vis.clear();
           var any = false;
           for (final b in blobs) {
             final g = smoothstep(b.th, b.th + 0.24, r);
@@ -669,18 +668,47 @@ class GroundLayer {
             any = true;
             _addBlob(clip, b, rad);
             _addBlob(halo, b, hr);
+            _vis.add((b, rad));
           }
           if (any) {
             canvas.drawPath(halo, _halo);
-            canvas.save();
-            canvas.clipPath(clip);
-            canvas.drawPicture(_lushBase!);
-            drawChunks(canvas, _lushTiles!, cull);
-            canvas.restore();
+            // Lush grass revealed inside the blobs: fill the blob path with
+            // the cached lush tile images (image shader, no clipPath).
+            final bounds = clip.getBounds();
+            for (var i = 0; i < _tileCount; i++) {
+              final tr = _tileRect(i);
+              if (!tr.overlaps(cull) || !tr.overlaps(bounds)) continue;
+              final e = _tile(true, i, level);
+              if (e == null) {
+                _vectorTile(canvas, true, tr, clip);
+                continue;
+              }
+              // Only the blobs touching this tile (a full blob path per
+              // tile made the GPU tessellate every blob many times).
+              final local = Path();
+              var hit = false;
+              for (final (b, rad) in _vis) {
+                if (b.c.dx + rad * 1.13 < tr.left ||
+                    b.c.dx - rad * 1.13 > tr.right ||
+                    b.c.dy + rad < tr.top ||
+                    b.c.dy - rad > tr.bottom) {
+                  continue;
+                }
+                hit = true;
+                _addBlob(local, b, rad);
+              }
+              if (!hit) continue;
+              canvas.save();
+              canvas.clipRect(tr, doAntiAlias: false);
+              _fill.shader = e.shader;
+              canvas.drawPath(local, _fill);
+              canvas.restore();
+            }
+            _fill.shader = null;
           }
         }
       }
-      canvas.drawPicture(_paths!);
+      _evict();
     }
 
     // Dust haze over the road when polluted.
@@ -728,6 +756,168 @@ class GroundLayer {
     }
   }
 
+  // ------------------------------------------------------ raster cache
+  // The park ground (base mottling + tiled details + paths) is static per
+  // layer, so each tile is rasterised once into an Image at the current
+  // device density and reused every frame. Replaying the vector Pictures
+  // (and clipping the lush layer with the grass-blob path) every frame cost
+  // ~30 ms of raster time on a retina MacBook.
+
+  /// Device pixels per world unit (camera scale x devicePixelRatio). Set by
+  /// the renderer every frame; picks the resolution of the cached tiles.
+  static double pixelsPerUnit = 2;
+
+  static const double _pad = 4;
+  static const int _cols = 8; // (gx1 - gx0) / tileW
+  static const int _rows = 4; // ceil((gy1 - parkTop) / tileH)
+  static const int _tileCount = _cols * _rows;
+  static const int _maxNewPerFrame = 3;
+  static const int _pixelBudget = 24 * 1000 * 1000;
+
+  static final Map<int, _TileImage> _images = {};
+  static int _frame = 0;
+  static int _made = 0;
+  static final Paint _fill = Paint();
+  static final Paint _imgPaint = Paint()
+    ..isAntiAlias = false
+    ..filterQuality = FilterQuality.low;
+
+  static int _levelFor(double ppu) => ppu <= 2.25 ? 2 : 3;
+
+  static Rect _tileRect(int i) => Rect.fromLTWH(
+    gx0 + (i % _cols) * tileW,
+    parkTop + (i ~/ _cols) * tileH,
+    tileW,
+    tileH,
+  );
+
+  static void _drawTiles(Canvas canvas, Rect cull, bool lush, int level) {
+    for (var i = 0; i < _tileCount; i++) {
+      final tr = _tileRect(i);
+      if (!tr.overlaps(cull)) continue;
+      final e = _tile(lush, i, level);
+      if (e == null) {
+        _vectorTile(canvas, lush, tr, null);
+        continue;
+      }
+      final l = e.level.toDouble();
+      canvas.drawImageRect(
+        e.image,
+        Rect.fromLTWH(_pad * l, _pad * l, tileW * l, tileH * l),
+        tr,
+        _imgPaint,
+      );
+    }
+  }
+
+  /// The cached image for tile [i] at [level], or another resolution of
+  /// it while that one is being rendered (null: nothing cached yet). Images
+  /// are rendered asynchronously (Picture.toImage, a few per frame); a
+  /// toImageSync image used in an ImageShader crashes the Skia backend.
+  static _TileImage? _tile(bool lush, int i, int level) {
+    final key = (i << 4) | (level << 1) | (lush ? 1 : 0);
+    var e = _images[key];
+    if (e == null) {
+      if (!_pending.contains(key) && _made < _maxNewPerFrame) {
+        _made++;
+        _pending.add(key);
+        unawaited(
+          _render(lush, i, level).then((t) {
+            _pending.remove(key);
+            _images[key] = t..used = _frame;
+          }),
+        );
+      }
+      for (final l in const [2, 3]) {
+        e = _images[(i << 4) | (l << 1) | (lush ? 1 : 0)];
+        if (e != null) break;
+      }
+    }
+    e?.used = _frame;
+    return e;
+  }
+
+  static final Set<int> _pending = {};
+
+  /// Direct vector drawing of one tile (until its image is ready).
+  static void _vectorTile(Canvas canvas, bool lush, Rect tr, Path? clip) {
+    canvas.save();
+    canvas.clipRect(tr, doAntiAlias: false);
+    if (clip != null) canvas.clipPath(clip);
+    canvas.drawPicture(lush ? _lushBase! : _dryBase!);
+    drawChunks(canvas, lush ? _lushTiles! : _dryTiles!, tr);
+    canvas.drawPicture(_paths!);
+    canvas.restore();
+  }
+
+  static Future<_TileImage> _render(bool lush, int i, int level) async {
+    final rect = _tileRect(i).inflate(_pad);
+    final l = level.toDouble();
+    final pic = recordPicture((c) {
+      c.scale(l);
+      c.translate(-rect.left, -rect.top);
+      c.clipRect(rect);
+      c.drawPicture(lush ? _lushBase! : _dryBase!);
+      drawChunks(c, lush ? _lushTiles! : _dryTiles!, rect);
+      c.drawPicture(_paths!);
+    });
+    final img = await pic.toImage(
+      (rect.width * l).ceil(),
+      (rect.height * l).ceil(),
+    );
+    pic.dispose();
+    final m = Float64List(16)
+      ..[0] = 1 / l
+      ..[5] = 1 / l
+      ..[10] = 1
+      ..[12] = rect.left
+      ..[13] = rect.top
+      ..[15] = 1;
+    final shader = ImageShader(
+      img,
+      TileMode.clamp,
+      TileMode.clamp,
+      m,
+      filterQuality: FilterQuality.low,
+    );
+    return _TileImage(img, shader, level);
+  }
+
+  /// Total pixels held by the tile cache (for the perf log).
+  static int get cachedPixels {
+    var px = 0;
+    for (final e in _images.values) {
+      px += e.image.width * e.image.height;
+    }
+    return px;
+  }
+
+  static void _evict() {
+    var px = cachedPixels;
+    if (px <= _pixelBudget) return;
+    final keys = _images.keys.toList()
+      ..sort((a, b) => _images[a]!.used.compareTo(_images[b]!.used));
+    for (final k in keys) {
+      if (px <= _pixelBudget) break;
+      final e = _images[k]!;
+      if (e.used == _frame) break;
+      px -= e.image.width * e.image.height;
+      e.image.dispose();
+      _images.remove(k);
+    }
+  }
+
+  /// Builds the vector caches (no images) so the first frame doesn't hitch.
+  static void warmUp() {
+    _dryBase ??= _buildBase(lush: false);
+    _lushBase ??= _buildBase(lush: true);
+    _dryTiles ??= _buildTiles(lush: false);
+    _lushTiles ??= _buildTiles(lush: true);
+    _road ??= _buildRoad();
+    _paths ??= _buildPaths();
+    _blobs ??= _buildBlobs();
+  }
+
   static final Map<double, Shader> _shaders = {};
   static Shader _shaderFor(double rad) => _shaders.putIfAbsent(
     rad,
@@ -761,6 +951,14 @@ class GroundLayer {
     }
     path.close();
   }
+}
+
+class _TileImage {
+  _TileImage(this.image, this.shader, this.level);
+  final Image image;
+  final Shader shader;
+  final int level;
+  int used = 0;
 }
 
 class _Blob {

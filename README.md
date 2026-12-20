@@ -38,6 +38,11 @@ Optional live narration: set `ANTHROPIC_API_KEY` on the Mac (or put it in a git-
 Claude Opus 5.5 in Claude Code built the game. It worked as lead and ran parallel subagents for city art, nature art, the phone controller, and protocol/tests. In the game, the NatureNarrator calls Opus 5.5 from the Mac host to write short lines in English, Hindi and Marathi, with a timeout and local fallback. The phone never sees the key.
 
 ## Status
-Hackathon build. Known gaps: real-device sensor and haptic tuning is untested; frame-rate optimisation is pending; on the web controller over http, tilt and haptics are unavailable, so touch fallbacks are used.
+Hackathon build. Tests: shared 26, game 34, controller 41, all passing; `flutter analyze` is clean.
+
+- **Verified:** the full round runs end to end (an autopilot bot plays it); the live Claude narrator works (one real call, about 3.8 s); the iOS controller builds and installs on an iPhone; the web controller works in a browser.
+- **Performance:** intro and title run at about 60 FPS. Play runs at about 50 FPS in phase 1 and dips lower in later phases on an 8 GB MacBook Air. Ground tiles and grass/flower sprites are cached as images.
+- **Not yet verified on a device:** the feel of tilt, shake and haptics. The Android APK hasn't been built (Gradle needs network access and disk space).
+- **Web controller over http:** browsers don't give motion sensors or haptics, so it uses touch fallbacks.
 
 All art and audio are original and generated in code.

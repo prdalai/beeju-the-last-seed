@@ -16,7 +16,8 @@ class _P {
 /// Fixed-size particle pool (no allocation after construction).
 /// Particles live in world space; `z` is height above the ground.
 class ParticleSystem {
-  ParticleSystem({this.capacity = 900}) : _ps = List.generate(capacity, (_) => _P());
+  ParticleSystem({this.capacity = 900})
+    : _ps = List.generate(capacity, (_) => _P());
 
   final int capacity;
   final List<_P> _ps;
@@ -73,7 +74,15 @@ class ParticleSystem {
 
   // ---------------- presets ----------------
 
-  void burst(Offset at, Color color, {int n = 16, double speed = 160, double z = 30, PKind kind = PKind.sparkle, double size = 5}) {
+  void burst(
+    Offset at,
+    Color color, {
+    int n = 16,
+    double speed = 160,
+    double z = 30,
+    PKind kind = PKind.sparkle,
+    double size = 5,
+  }) {
     final m = (n * density).round();
     for (var i = 0; i < m; i++) {
       final a = r(0, math.pi * 2);
@@ -126,7 +135,11 @@ class ParticleSystem {
         vz: r(40, 160),
         life: r(1.0, 1.8),
         size: r(5, 9),
-        color: Color.lerp(BeejuPalette.leafGreen, BeejuPalette.mint, _rng.nextDouble())!,
+        color: Color.lerp(
+          BeejuPalette.leafGreen,
+          BeejuPalette.mint,
+          _rng.nextDouble(),
+        )!,
         kind: PKind.leaf,
         gravity: 140,
         drag: 1.2,
@@ -154,7 +167,13 @@ class ParticleSystem {
     }
   }
 
-  void smoke(Offset at, {double z = 40, int n = 1, Color color = const Color(0x99653E78), double size = 18}) {
+  void smoke(
+    Offset at, {
+    double z = 40,
+    int n = 1,
+    Color color = const Color(0x99653E78),
+    double size = 18,
+  }) {
     for (var i = 0; i < n; i++) {
       emit(
         x: at.dx + r(-20, 20),
@@ -213,7 +232,9 @@ class ParticleSystem {
       switch (p.kind) {
         case PKind.dot:
         case PKind.droplet:
-          _paint.color = p.color.withValues(alpha: p.color.a * math.min(1, t * 2));
+          _paint.color = p.color.withValues(
+            alpha: p.color.a * math.min(1, t * 2),
+          );
           canvas.drawCircle(Offset(x, y), p.size, _paint);
         case PKind.sparkle:
           _paint.color = p.color.withValues(alpha: math.min(1, t * 2));
@@ -221,8 +242,22 @@ class ParticleSystem {
           canvas.save();
           canvas.translate(x, y);
           canvas.rotate(p.rot);
-          canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: s * 2.4, height: s * 0.55), _paint);
-          canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: s * 0.55, height: s * 2.4), _paint);
+          canvas.drawRect(
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: s * 2.4,
+              height: s * 0.55,
+            ),
+            _paint,
+          );
+          canvas.drawRect(
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: s * 0.55,
+              height: s * 2.4,
+            ),
+            _paint,
+          );
           canvas.restore();
         case PKind.leaf:
         case PKind.petal:
@@ -252,7 +287,13 @@ class ParticleSystem {
 class FloatingTexts {
   final List<_FT> _items = [];
 
-  void add(String text, Offset at, Color color, {double size = 30, double life = 1.3}) {
+  void add(
+    String text,
+    Offset at,
+    Color color, {
+    double size = 30,
+    double life = 1.3,
+  }) {
     if (_items.length > 24) _items.removeAt(0);
     final tp = TextPainter(
       text: TextSpan(
@@ -262,7 +303,13 @@ class FloatingTexts {
           fontSize: size,
           color: color,
           fontWeight: FontWeight.w900,
-          shadows: const [Shadow(color: Color(0xAA102C24), offset: Offset(0, 3), blurRadius: 6)],
+          shadows: const [
+            Shadow(
+              color: Color(0xAA102C24),
+              offset: Offset(0, 3),
+              blurRadius: 6,
+            ),
+          ],
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -286,9 +333,16 @@ class FloatingTexts {
       canvas.save();
       canvas.translate(f.at.dx, f.at.dy - rise);
       canvas.scale(pop);
-      canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, alpha.clamp(0, 1)));
+      final fade = alpha < 0.98;
+      if (fade) {
+        // Bounded layer (an unbounded one costs a full-screen pass).
+        canvas.saveLayer(
+          Rect.fromCenter(center: Offset.zero, width: f.tp.width + 12, height: f.tp.height + 12),
+          Paint()..color = Color.fromRGBO(0, 0, 0, alpha.clamp(0, 1)),
+        );
+      }
       f.tp.paint(canvas, Offset(-f.tp.width / 2, -f.tp.height / 2));
-      canvas.restore();
+      if (fade) canvas.restore();
       canvas.restore();
     }
   }

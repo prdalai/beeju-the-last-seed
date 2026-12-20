@@ -55,7 +55,11 @@ class WorldLayout {
   ];
 
   /// Decorative props (y-sorted): street lamps, benches, a parked taxi...
-  static const List<Offset> lamps = [Offset(300, 210), Offset(1000, 210), Offset(1900, 210)];
+  static const List<Offset> lamps = [
+    Offset(300, 210),
+    Offset(1000, 210),
+    Offset(1900, 210),
+  ];
   static const List<Offset> benches = [Offset(1480, 230)];
 
   /// Dhuaan hovers above the skyline here during the boss phase.
