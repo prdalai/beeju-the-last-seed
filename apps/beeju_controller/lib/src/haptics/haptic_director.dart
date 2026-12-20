@@ -50,6 +50,7 @@ class HapticDirector {
     } on PlatformException {
       _support = _mobile ? HapticSupport.basic : HapticSupport.none;
     }
+    debugPrint('haptics support: $_support');
     return _support;
   }
 

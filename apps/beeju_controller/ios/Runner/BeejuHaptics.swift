@@ -44,6 +44,7 @@ final class BeejuHaptics: NSObject {
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "capabilities":
+      NSLog("BeejuHaptics capabilities supportsHaptics=\(supportsHaptics)")
       result(["support": supportsHaptics ? "coreHaptics" : "basic", "basic": true])
     case "play":
       guard let args = call.arguments as? [String: Any] else {
@@ -98,10 +99,12 @@ final class BeejuHaptics: NSObject {
         } catch {}
       }
       try e.start()
+      NSLog("BeejuHaptics engine started")
       engine = e
       engineRunning = true
       return e
     } catch {
+      NSLog("BeejuHaptics engine failed: \(error)")
       engine = nil
       return nil
     }
@@ -147,6 +150,7 @@ final class BeejuHaptics: NSObject {
       }
     }
     guard !events.isEmpty else { return }
+    NSLog("BeejuHaptics play \(events.count) events")
     do {
       let pattern = try CHHapticPattern(events: events, parameters: [])
       stopPlayer()
@@ -154,6 +158,7 @@ final class BeejuHaptics: NSObject {
       player = p
       try p.start(atTime: CHHapticTimeImmediate)
     } catch {
+      NSLog("BeejuHaptics play failed: \(error)")
       // Engine may have stopped underneath us; retry once from scratch.
       engineRunning = false
       if let e = ensureEngine(),
