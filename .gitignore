@@ -1,0 +1,15 @@
+# secrets — never commit
+secrets.json
+*.env
+.env*
+
+# build / tooling
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+Pods/
+.DS_Store
+*.iml
+.idea/
