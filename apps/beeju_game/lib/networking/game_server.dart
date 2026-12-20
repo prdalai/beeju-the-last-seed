@@ -47,6 +47,7 @@ class GameServer {
   final int port;
   HttpServer? _http;
   Timer? _sweep;
+  int _ticks = 0;
   final _rng = math.Random.secure();
 
   final List<ControllerConn> conns = [];
@@ -90,7 +91,19 @@ class GameServer {
       return;
     }
     _http!.listen(_handle, onError: (Object e) => debugPrint('http error $e'));
-    _sweep = Timer.periodic(const Duration(seconds: 1), (_) => _sweepClients());
+    _sweep = Timer.periodic(const Duration(seconds: 1), (_) {
+      _sweepClients();
+      // Wi-Fi can change while the game runs (hotspot <-> venue Wi-Fi):
+      // keep the address on the QR code current.
+      if (++_ticks % 3 == 0) {
+        localAddress().then((a) {
+          if (a != null && a != host) {
+            debugPrint('BEEJU host address changed: $host -> $a');
+            host = a;
+          }
+        });
+      }
+    });
     debugPrint('BEEJU host listening on $pairing');
   }
 
